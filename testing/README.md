@@ -27,8 +27,8 @@ What it checks:
 | Unknown keys are refused | a misspelt key in `[module]` or a misspelt section name is an error, while button names stay free-form |
 | A group switches off and remembers | disabling a whole exclusive group keeps the member choice, so switching it back on returns there |
 | The base config cannot be switched off | over the socket either, not just in the tray — and memory does not run away |
-| The state file comes back | recreated after being swept out of `/tmp`, without waiting for the state to change |
-| A malformed state file does not blank the tray | `/tmp` is mode 1777, so one field of the wrong shape must not cost the whole menu |
+| The state file comes back | recreated after being deleted, without waiting for the state to change |
+| A malformed state file does not blank the tray | one field of the wrong shape must not cost the whole menu |
 
 Run it on the machine Deckery runs on — the host after a local install, or
 inside a test VM after deploying there. Exit code 0 when everything passes.
@@ -79,9 +79,9 @@ All scripts look for VM images under `~/VMs`. Override with `VM_ROOT=/other/path
 
 **VM disk:** `~/VMs/bazzite-test/install-disk.qcow2`  
 **UEFI vars:** `~/VMs/bazzite-test/OVMF_VARS.qcow2`  
-**Snapshot (clean, no Deckery):** `snap-bazzite44-clean`  
+**Snapshot (clean, no Deckery):** `snap-bazzite44-clean`; further snapshots of release states are listed by `qemu-img snapshot -l ~/VMs/bazzite-test/install-disk.qcow2`  
 **SSH:** `localhost:2222`, user `liveuser`, key `~/.ssh/vm_key`  
-**Deckery version:** 0.4.0-1 (rpm-ostree, from `phischx/Deckery-beta` COPR)
+**Deckery:** packaged install (rpm-ostree, from the `phischx/Deckery` or `phischx/Deckery-beta` COPR); check the version in the VM with `rpm -q deckery`
 
 ### Scripts
 
@@ -119,7 +119,7 @@ bash testing/controller-detach.sh
 ### Installing / updating Deckery via rpm-ostree
 
 ```bash
-# Enable beta COPR (builds on every push to main), disable stable
+# Enable beta COPR (built from main), disable stable
 ssh ... liveuser@localhost "sudo dnf5 copr enable phischx/Deckery-beta -y"
 ssh ... liveuser@localhost "sudo dnf5 copr disable phischx/Deckery -y"
 
