@@ -6,23 +6,25 @@ Bindings map controller buttons to output actions. The simple form is a bare arr
 
 ```toml
 [remap]
-BTN_SOUTH = ["KEY_ENTER"]
-BTN_TL-BTN_NORTH = ["KEY_LEFTCTRL", "KEY_C"]
+A = ["KEY_ENTER"]
+L1-X = ["KEY_LEFTCTRL", "KEY_C"]
 
 [commands]
-BTN_THUMBL = ["deckery-hud-toggle"]
+L3 = ["deckery-hud-toggle"]
 ```
 
-Keys in `[remap]` emit keyboard/mouse events. Keys in `[commands]` run shell commands or D-Bus calls. Combo bindings use `-` as separator: `BTN_TL-BTN_NORTH` means L1 held, then Y pressed.
+Keys in `[remap]` emit keyboard/mouse events. Keys in `[commands]` run shell commands or D-Bus calls. Combo bindings use `-` as separator: `L1-X` means L1 held, then X pressed.
+
+Button names are the aliases the base config declares (`A`, `L1`, `QAM`, …). The kernel names behind them (`BTN_SOUTH`, `BTN_TL`, …) work too.
 
 ## Extended form
 
 ```toml
 [remap]
-BTN_TL-BTN_NORTH = { keys = ["KEY_LEFTCTRL", "KEY_C"], label = "Copy" }
+L1-X = { keys = ["KEY_LEFTCTRL", "KEY_C"], label = "Copy" }
 
 [commands]
-BTN_THUMBL = { run = ["deckery-hud-toggle"], no_pause = true, label = "Toggle HUD" }
+L3 = { run = ["deckery-hud-toggle"], no_pause = true, label = "Toggle HUD" }
 ```
 
 ## Binding attributes
@@ -32,46 +34,53 @@ BTN_THUMBL = { run = ["deckery-hud-toggle"], no_pause = true, label = "Toggle HU
 | `keys` | array | remap | The key output (replaces the bare array) |
 | `run` | array | command | The command to execute (replaces the bare array) |
 | `label` | string | both | Human-readable name exported to the HUD and OSD |
-| `no_pause` | bool | command | Execute even when makima is paused (e.g. HUD open) |
+| `no_pause` | bool | both | Fires even when makima is paused (e.g. HUD open). Default: false. |
 | `while_gaming` | bool | both | Not suppressed in Gaming Mode — active during normal use and also in Gaming Mode. Default: false. |
 | `haptic` | table | both | Feedback the controller plays when the binding fires. See [`haptic`](#haptic) below. |
-| `note` | string | both | Short second line the HUD shows under the label: how the action is used, not what it does (e.g. `"halten"` for push-to-talk). Kept apart from `label`, so OSD toasts stay clean. |
+| `note` | string | both | Short second line the HUD shows under the label: how the action is used, not what it does (e.g. `"hold"` for push-to-talk). Kept apart from `label`, so OSD toasts stay clean. |
+| `silent` | bool | both | Never raises an OSD toast; the HUD still shows the binding while it is open. Default: false. Used for the mouse buttons and the HUD toggle. |
 
 ## Labels in the HUD
 
 When a binding has a `label`, the HUD displays that string instead of the raw key name. This makes the overlay readable for non-technical users:
 
-- Without label: `BTN_TL-BTN_NORTH` → `KEY_LEFTCTRL KEY_C`
-- With label: `L1 + Y` → `Copy`
+- Without label: `L1-X` → `KEY_LEFTCTRL KEY_C`
+- With label: `L1 + X` → `Copy`
 
-Labels also appear in OSD toast notifications on every action.
+Labels also appear in OSD toasts — for combos, commands and hints. A plain single-button binding does not raise a toast even when it has a label, or every press would; `silent = true` suppresses the toast for the rest.
 
 A `note` adds a smaller, dimmed second line under the label in the HUD — for how a binding is used rather than what it does:
 
 ```toml
-L1-R5 = { keys = ["KEY_LEFTCTRL", "KEY_PAGEDOWN"], label = "Text to Speech (Ctrl+PgDn)", note = "halten" }
+L1-R5 = { keys = ["KEY_LEFTCTRL", "KEY_PAGEDOWN"], label = "Text to Speech (Ctrl+PgDn)", note = "hold" }
 ```
 
 Like a label, it belongs to the action: an app override that replaces the binding drops it unless the override gives its own.
 
 ## `no_pause`
 
-By default, all bindings are suppressed while makima is paused (e.g. when the HUD is open in dry-run mode). Setting `no_pause = true` on a command binding exempts it from this — the command fires regardless of pause state.
+By default, all bindings are suppressed while makima is paused (e.g. when the HUD is open in dry-run mode). Setting `no_pause = true` on a binding exempts it from this — it fires regardless of pause state.
 
-The HUD toggle binding itself must always use `no_pause = true`, otherwise pressing L3 while the HUD is open would do nothing.
+The HUD toggle binding itself must always use `no_pause = true`, otherwise pressing L3 while the HUD is open would do nothing. The shipped base config also marks L2/R2 (mouse buttons) `no_pause`, so the overlay stays clickable.
 
 ```toml
 [commands]
-BTN_THUMBL = { run = ["deckery-hud-toggle"], no_pause = true, label = "Toggle HUD" }
+L3 = { run = ["deckery-hud-toggle"], no_pause = true, silent = true, label = "Toggle HUD" }
 ```
+
+What a pause does to keys that are down:
+
+- **At the pause**, every output key makima is holding goes up at once — including the output of a `no_pause` binding, so a drag on R2 is dropped rather than left holding the mouse button in another window.
+- **What you are holding is kept.** A layer key such as L1 held while the HUD opens is still that layer when it closes, and a modifier held across the pause does not tap when you let it go.
+- **The resume sends nothing.** A key that was lifted at the pause is not pressed again, and releasing its button afterwards sends nothing either.
 
 ## `while_gaming`
 
-By default, all bindings are suppressed while Gaming Mode is active. Bindings tagged `while_gaming = true` are exempt — they continue to fire in Gaming Mode just as they do in normal desktop use. This is useful for bindings like the HUD toggle that need to work regardless of whether a game is running.
+By default, all bindings are suppressed while Gaming Mode is active. Bindings tagged `while_gaming = true` are exempt — they continue to fire in Gaming Mode just as they do in normal desktop use. The shipped base config uses it for the QAM layer (brightness, track skipping, mute), the controls you reach for during a game:
 
 ```toml
-[commands]
-BTN_THUMBL = { run = ["deckery-hud-toggle"], no_pause = true, while_gaming = true, label = "Toggle HUD" }
+[remap]
+QAM-Up = { keys = ["KEY_BRIGHTNESSUP"], while_gaming = true, label = "☀ Brightness Up" }
 ```
 
 See [Gaming Mode](gaming-mode.md) for more.
