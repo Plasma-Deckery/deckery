@@ -258,7 +258,7 @@ Value fields:
 | `action` | `[string]` | Output keys (remap) or shell commands (command); empty for a hint with no binding behind it |
 | `kind` | `string` | `"remap"` / `"command"` / `"hint"`. `"hint"` is a `[hints]` line: display only, `label` holds its text. In `modifier_active` also `"movement"` |
 | `label` | `string\|null` | Human-readable binding name, or `null` if not configured |
-| `note` | `string` | Short usage note shown under the label (e.g. `"hold"`; the shipped Voice Input binding has none, the example adds one). Only present when the binding has one |
+| `note` | `string` | Short usage note shown under the label (e.g. `"hold"`). Only present when the binding has one |
 | `origin` | `string` | Config file this binding comes from |
 | `silent` | `bool` | (remap and hint) If `true`, the binding raises no OSD toast; the HUD still shows it |
 | `no_pause` | `bool` | (command only) Fires even when makima is paused |
