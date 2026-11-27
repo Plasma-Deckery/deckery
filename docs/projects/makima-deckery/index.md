@@ -3,14 +3,14 @@
 **Repository:** [Plasma-Deckery/makima-deckery](https://github.com/Plasma-Deckery/makima-deckery)
 **Fork of:** [cyber-sushi/makima](https://github.com/cyber-sushi/makima)
 
-The heart of Deckery — the input remapper. Reads raw evdev events directly from the kernel, applies a TOML config, and emits keyboard/mouse events via uinput. Supports per-app layouts, modifier keys, and trackpad gesture devices.
+The heart of Deckery — the input remapper. Reads the Steam Deck's controller reports directly from hidraw (other devices: evdev), applies a TOML config, and emits keyboard/mouse events via uinput. Supports per-app layouts, modifier keys, trackpad modes and trackpad gesture devices.
 
 ## What it does
 
-- **Steam independence** — reads `/dev/input/event*` directly, no Steam Input in the loop
+- **Steam independence** — reads the Deck's hidraw reports directly (other controllers through `/dev/input/event*`), no Steam Input in the loop
 - **Context-aware layouts** — per-app configs loaded automatically based on the focused window, with config inheritance so overrides only declare what differs
 - **Modifier keys** — hold a button to activate a second layer of bindings
-- **Trackpad MT devices** — exposes the Steam Deck trackpads as standard uinput multi-touch devices for libinput and gesture tools
+- **Trackpad modes** — each pad is a standard uinput multi-touch device for libinput and gesture tools (`mt-trackpad`), a trackball, a scroll pad, or off; both pads together can form one gesture device
 - **HUD state export** — writes a fully-resolved state snapshot to `$XDG_RUNTIME_DIR/makima-state.json` on every input event for deckery-hud to consume
 - **IPC control socket** — pause, resume, and switch configs on or off at runtime via `$XDG_RUNTIME_DIR/makima-control.sock`
 
@@ -22,14 +22,14 @@ The heart of Deckery — the input remapper. Reads raw evdev events directly fro
 | Event-driven window focus | KWin D-Bus script replaces `kdotool` subprocess spawning — no polling, no latency |
 | Config inheritance | App overrides only declare what differs; base config is merged at runtime |
 | Config registry | Configs discovered from two directories rather than an include list, layered by who wrote them, with enable/disable IPC, exclusive groups, and live `state.json` export — see [App Config](app-config.md) and [Config Registry architecture](https://github.com/Plasma-Deckery/makima-deckery/blob/main/docs/config-registry.md) |
-| Binding attributes | `label`, `no_pause`, `while_gaming` per binding — see [Bindings](bindings.md) |
-| Gaming Mode | Double-click trigger + Steam auto-detection — see [Gaming Mode](gaming-mode.md) |
+| Binding attributes | `label`, `note`, `silent`, `haptic`, `no_pause`, `while_gaming` per binding — see [Bindings](bindings.md) |
+| Gaming Mode | Double-click trigger + Steam auto-detection with a focus delay, optional auto-mute of an unfocused game — see [Gaming Mode](gaming-mode.md) |
 | State export | `$XDG_RUNTIME_DIR/makima-state.json` including `lifecycle`, `errors`, `configs` — see [State JSON](../../reference/state-json.md) |
-| Trackpad MT translation | Both pads emulated as standard system touchpad devices — see [Trackpad](trackpad.md) |
+| Trackpad modes | Pads emulated as standard system touchpad devices, or run as trackball or scroll pad, with haptic ticks — see [Trackpad](trackpad.md) |
 | Control socket | Pause/resume, Gaming Mode, enabling single configs or whole exclusive groups, analog export — see [IPC](../../reference/ipc.md) |
-| Reinitialising lifecycle | After device reconnect or resume, emits `lifecycle: "reinitialising"` so the tray can show amber without a spurious error |
+| Reinitializing lifecycle | After device reconnect or resume, emits `lifecycle: "reinitializing"` so the tray can show amber without a spurious error |
 | Steam Deck keycodes | `BTN_GRIPL/R/L2/R2` for back paddles via patched `evdev` crate |
-| Unit test suite | 318 tests covering config registry, resolver, state export, analog helpers, config parsing, trackpad routing, and haptic encoding |
+| Test suite | Unit tests for config registry, resolver, state export, config parsing, trackpad routing and haptic encoding, plus end-to-end tests that drive the real event loop with synthetic button presses |
 
 ## Bug fixes submitted upstream
 
@@ -41,7 +41,7 @@ The heart of Deckery — the input remapper. Reads raw evdev events directly fro
 
 ## Sleep / resume behaviour
 
-The Steam Deck's evdev fd freezes silently on suspend — makima receives no error and cannot self-recover. Makima subscribes to the `PrepareForSleep(false)` D-Bus signal from `org.freedesktop.login1` in-process (`src/resume_watcher.rs`) and reinitialises the evdev/hidraw reader on resume without restarting the process. Crucially, the virtual uinput devices (the `Deckery *` trackpad nodes that libinput tracks) are kept alive across the reinit — only the physical-device reader is re-attached. This avoids the several-second dead zone that libinput would otherwise need to rediscover a freshly recreated uinput device.
+The Steam Deck's input fd freezes silently on suspend — makima receives no error and cannot self-recover. Makima subscribes to the `PrepareForSleep(false)` D-Bus signal from `org.freedesktop.login1` in-process (`src/resume_watcher.rs`) and reinitialises the evdev/hidraw reader on resume without restarting the process. Crucially, the virtual uinput devices (the `Deckery *` trackpad nodes that libinput tracks) are kept alive across the reinit — only the physical-device reader is re-attached. This avoids the several-second dead zone that libinput would otherwise need to rediscover a freshly recreated uinput device.
 
 The former external `makima-resume-watcher.service` companion unit (bash script + `dbus-monitor` + blind `sleep 2` + `systemctl restart`) has been removed. `install.sh` disables and deletes any previously installed copy automatically.
 
