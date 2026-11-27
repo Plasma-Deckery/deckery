@@ -80,6 +80,6 @@ bash <(curl -sSL https://raw.githubusercontent.com/Plasma-Deckery/deckery/main/g
 
 If `install.sh` fails during an update and the previous install was on a release tag, `get.sh` checks out that tag and runs `install.sh` again with `DECKERY_ROLLBACK=1`.
 
-The tray only offers plain `X.Y.Z` tags as updates, so a pre-release such as `v2.0.0-beta1` is installed by running `get.sh` by hand, not from the tray (see [Updates](updates.md#source-installs)).
+The tray ranks tags with the same rule, so it offers exactly the tag `get.sh` will install, pre-releases included. Only the 0.5.0 tray ignores pre-release tags; from 0.5.0, run `get.sh` by hand once to reach a pre-release (see [Updates](updates.md#source-installs)).
 
 Running `install.sh` directly uses the tag at HEAD if there is one (`git describe --tags --exact-match`); on an untagged commit it runs in development mode (sub-repos are fast-forwarded to their `main` instead of a matching tag).

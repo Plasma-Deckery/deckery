@@ -77,15 +77,23 @@ The local version is the tag at HEAD of the deckery checkout:
 git describe --tags --exact-match HEAD
 ```
 
-The remote version is the highest version tag from the GitHub tags API (no GitHub Release needs to be published, a pushed tag is enough):
+The remote version is the highest release tag from the GitHub tags API (no GitHub Release needs to be published, a pushed tag is enough). The tray reads every page of it (100 tags per page, following the `Link: rel="next"` header, at most 10 pages), because the API returns only 30 tags by default and does not sort them by version:
 
 ```
-GET https://api.github.com/repos/Plasma-Deckery/deckery/tags
+GET https://api.github.com/repos/Plasma-Deckery/deckery/tags?per_page=100
 ```
 
-Only plain `X.Y.Z` tags are understood. A pre-release tag such as `v2.0.0-beta1` is ignored by the tray (this also holds for the 0.5.0 tray). To install a pre-release on a source install, run `get.sh` by hand (see [Installer script](installer-script.md)); the tray will not offer it.
+Tags are ranked with the same rule `get.sh` uses (`tray/versions.py`), so the tray never offers a tag that `get.sh` would not install:
 
-If the local version is lower than the latest tag, an update is available.
+- A release tag is `v` plus dotted numbers, optionally followed by `-alphaN`, `-betaN` or `-rcN`. Anything else (`backup-…`, `v2.0.0-foo`) is skipped.
+- Numbers compare numerically (`0.1.10` > `0.1.9`).
+- Pre-releases sort below their release, alpha < beta < rc, then by number: `v0.5.0` < `v2.0.0-beta1` < `v2.0.0-beta2` < `v2.0.0-rc1` < `v2.0.0` < `v2.0.1`.
+
+Source installs have no separate beta channel: the newest tag is offered whether it is a pre-release or not. A source install on `v0.5.0` is offered `v2.0.0-beta1`, and one on `v2.0.0-beta1` is offered `v2.0.0` once that tag exists.
+
+The 0.5.0 tray predates this rule and ignores pre-release tags. To move a source install from 0.5.0 to a pre-release, run `get.sh` once by hand (see [Installer script](installer-script.md)); from then on the tray offers newer tags itself.
+
+If the local version is lower than the latest tag, an update is available. If HEAD is not on a release tag, the commit timestamps decide (see `AHEAD_OF_RELEASE` below).
 
 ### Menu states
 
