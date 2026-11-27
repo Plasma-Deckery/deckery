@@ -17,6 +17,10 @@ Keys in `[remap]` emit keyboard/mouse events. Keys in `[commands]` run shell com
 
 Button names are the aliases the base config declares (`A`, `L1`, `QAM`, …). The kernel names behind them (`BTN_SOUTH`, `BTN_TL`, …) work too.
 
+Each string in a `[commands]` list is one shell command line. makima runs each in its own shell (`sh -c`, in a `systemd-run --user --scope`), so `;`, `&&` and `|` work inside one entry. The press does not wait for it. If a command fails, the error goes to the journal and `state.json` gets a `last_action` of type `"error"` naming the binding, which the HUD shows as a toast.
+
+While a modifier is held and no combo for it exists, a button falls back to its own base binding — for remaps and commands alike. With L1 held, L3 still toggles the HUD unless something binds `L1-L3`.
+
 ## Extended form
 
 ```toml
@@ -46,6 +50,8 @@ When a binding has a `label`, the HUD displays that string instead of the raw ke
 
 - Without label: `L1-X` → `KEY_LEFTCTRL KEY_C`
 - With label: `L1 + X` → `Copy`
+
+A label may start with one Unicode symbol and a space (`"☀ Brightness Up"`). The HUD shows that symbol as an icon beside the text; a toast shows it as part of the label. Three symbols stand for KDE's Breeze icons: `▦` virtual desktop, `✣` activity, `🗔` window; combined with an arrow they form one icon (`"🗔▦⮝ Window to Previous Desktop"`).
 
 Labels also appear in OSD toasts — for combos, commands and hints. A plain single-button binding does not raise a toast even when it has a label, or every press would; `silent = true` suppresses the toast for the rest.
 
