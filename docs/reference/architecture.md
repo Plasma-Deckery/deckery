@@ -16,7 +16,7 @@ Up to deckery-tray 0.4.0 the tray was `WantedBy=plasma-core.target` and enabled 
 ## Data flow
 
 ```
-/dev/input/event* (evdev)
+Steam Deck: /dev/hidraw* (deckery-controller)   other devices: /dev/input/event* (evdev)
        │
        └─ makima-deckery ───────────────────► virtual keyboard / mouse
                │                             └─► virtual trackpad MT devices
@@ -28,6 +28,7 @@ Up to deckery-tray 0.4.0 the tray was `WantedBy=plasma-core.target` and enabled 
                └─ $XDG_RUNTIME_DIR/makima-control.sock
                                           ◄── deckery-tray (pause, Gaming Mode,
                                               switching configs and groups)
+                                          ◄── deckery-hud (pause, analog export)
 ```
 
 There is no request/response anywhere in this picture, and that is deliberate. The tray sends a command and then reads the result out of `state.json` like any other observer. One writer, one truth — which is what keeps a reload and a restart from ever disagreeing about which configs are active, and why an operation like "switch a whole exclusive group off" is resolved inside makima rather than assembled from several tray commands.
@@ -39,7 +40,7 @@ Configs are not part of the runtime picture above; they are resolved before an e
 ```
 ~/.local/share/deckery/deckery/configs   (shipped — replaced on every update)
 /usr/share/deckery/configs               (shipped, RPM install)
-~/.config/deckery                        (yours — never written to but README.md)
+~/.config/deckery                        (yours — makima writes only README.md and preferences.toml)
        │
        └─► ConfigRegistry ──► apply_preferences (preferences.toml)
                   │
@@ -60,11 +61,16 @@ See [Configuration](../configuration.md) for the layering rules and [Config Regi
 
 | Area | Files |
 |---|---|
-| Config | `config.rs` (parse + merge), `config_registry.rs` (discovery, layering, activation), `preferences.rs`, `resolver.rs` |
+| Config | `config.rs` (parse + merge), `config_registry.rs` (discovery, layering, activation), `preferences.rs`, `resolver.rs` (which binding a press resolves to), `settings.rs` (`[settings]` values and their defaults) |
 | Session | `session.rs` — what desktop session this is and what is focused; no crate dependencies |
-| Input | `event_reader.rs` (translation, emission, pointer emulation, IPC), `udev_monitor.rs` (watches udev), `device_tasks.rs` (starts and restarts a device's tasks), `virtual_devices.rs` |
-| Trackpads | `trackpad.rs`, `trackpad_router.rs`, `mt_trackpad.rs`, `gesture_pad.rs`, `scroll_pad.rs`, `trackball.rs` |
+| Devices | `udev_monitor.rs` (watches udev, reinit on error or resume), `resume_watcher.rs` (logind `PrepareForSleep`), `device_tasks.rs` (starts and restarts a device's tasks), `virtual_devices.rs` |
+| Input | `event_loop/` — one device's reader: `read_event.rs` (raw events in), `convert_event.rs` (what an event means), `sticks.rs` (cursor/scroll loops), `ipc.rs` (control socket), `state.rs` (what the overlay reads); `decode.rs` (raw Steam Deck event → logical event, pure) |
+| Decisions | `machine.rs` (pure decisions: emit, pause, Gaming Mode, haptics), `ledger.rs` (every pressed output key; the only source of key-ups) |
+| Output | `output/` — `action.rs` (effects as data), `outputs.rs` (the ports: keys, pointer, haptics, state, commands); `subprocess.rs` (runs command bindings) |
+| Trackpads | `device_session.rs` (pad setup), `trackpad.rs`, `trackpad_router.rs`, `mt_trackpad.rs`, `gesture_pad.rs`, `trackball.rs`, `scroll_pad.rs` (placeholder), `kde_input_defaults.rs` |
+| Gaming Mode | `game_focus.rs` (which game is focused, with the focus delay), `steam_detector.rs`, `auto_mute.rs` + `auto_mute/` (PipeWire) |
 | Compositor | `compositor/` — one adapter per desktop (`kde.rs`, `hyprland.rs`, `fallback.rs`) |
 | State out | `state_export.rs` (build the snapshot), `state_writer.rs` (write it, skipping unchanged content) |
+| Controller | `deckery-controller/` — separate crate for the Deck's hidraw I/O, see [deckery-controller](../projects/deckery-controller.md) |
 
 **deckery** (Python/GTK3): `tray/deckery-tray.py` is the applet and the only reader of systemd state; `tray/config_menu.py` owns the Controller Bindings submenu; `tray/setup/` is the onboarding wizard, one module per page.
