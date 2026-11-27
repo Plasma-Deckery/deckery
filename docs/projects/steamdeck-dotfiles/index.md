@@ -35,7 +35,7 @@ Within each activity, each virtual desktop holds at most one or two applications
 
 [Kröhnkite](../krohnkite.md) provides dynamic window tiling — windows automatically arrange to fill the available space without manual resizing. [maximized-window-gaps](../maximized-window-gaps.md) adds configurable gaps around tiled windows so the layout breathes a little on the small screen.
 
-Window gaps are set to **7px between tiles** (KWin `screenGap*`) and **40px outer margin** (maximized-window-gaps) — giving the layout room to breathe on the small display.
+Window gaps are set to **7px** between tiles and at the screen edges (Kröhnkite's `screenGap*`). maximized-window-gaps has a **40px** margin configured, but it is disabled in the tracked `kwinrc` (`maximized-window-gapsEnabled=false`).
 
 Both are KWin scripts, installable with a single `kpackagetool6` call — making them straightforward to automate.
 
@@ -61,7 +61,7 @@ The Steam on-screen keyboard steals focus away from whatever you were typing int
 **1. KWin global setting — Medium focus stealing prevention**
 
 ```bash
-kwriteconfig6 --file kwinrc --group Windows --key FocusStealing 1
+kwriteconfig6 --file kwinrc --group Windows --key FocusStealingPreventionLevel 2
 qdbus6 org.kde.KWin /KWin reconfigure
 ```
 
