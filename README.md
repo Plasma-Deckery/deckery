@@ -124,7 +124,7 @@ The heart of Deckery — the input remapper. Remaps controller buttons to keyboa
 
 ---
 
-### [deckery-tray](https://github.com/Plasma-Deckery/deckery-tray)
+### [deckery-tray](tray/)
 The control panel for the Deckery stack — a system tray applet that shows live service status, provides pause/resume/restart controls for makima, and handles one-click updates.
 
 ![Deckery tray menu](docs/assets/tray-cropped.png)
