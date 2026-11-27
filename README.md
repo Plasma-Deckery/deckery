@@ -154,7 +154,7 @@ sudo rpm-ostree install deckery
 
 Deckery starts with your next desktop login. Updates come with the system update. Pre-release builds are in the `phischx/Deckery-beta` repository.
 
-**CachyOS and other distributions:** the source installer builds Deckery in a distrobox container and walks you through the Steam Input configuration.
+**CachyOS and other distributions:** the source installer builds Deckery in a distrobox container.
 
 ```bash
 curl -sSL https://raw.githubusercontent.com/Plasma-Deckery/deckery/main/get.sh | bash
