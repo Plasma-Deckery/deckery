@@ -10,7 +10,7 @@ The heart of Deckery — the input remapper. Reads the Steam Deck's controller r
 - **Steam independence** — reads the Deck's hidraw reports directly (other controllers through `/dev/input/event*`), no Steam Input in the loop
 - **Context-aware layouts** — per-app configs loaded automatically based on the focused window, with config inheritance so overrides only declare what differs
 - **Modifier keys** — hold a button to activate a second layer of bindings
-- **Trackpad modes** — each pad is a standard uinput multi-touch device for libinput and gesture tools (`mt-trackpad`), a trackball, a scroll pad, or off; both pads together can form one gesture device
+- **Trackpad modes** — each pad is a standard uinput multi-touch device for libinput and gesture tools (`mt-trackpad`), a trackball, or off; both pads together can form one gesture device
 - **HUD state export** — writes a fully-resolved state snapshot to `$XDG_RUNTIME_DIR/makima-state.json` on every input event for deckery-hud to consume
 - **IPC control socket** — pause, resume, and switch configs on or off at runtime via `$XDG_RUNTIME_DIR/makima-control.sock`
 
@@ -25,7 +25,7 @@ The heart of Deckery — the input remapper. Reads the Steam Deck's controller r
 | Binding attributes | `label`, `note`, `silent`, `haptic`, `no_pause`, `while_gaming` per binding — see [Bindings](bindings.md) |
 | Gaming Mode | Double-click trigger + Steam auto-detection with a focus delay, optional auto-mute of an unfocused game — see [Gaming Mode](gaming-mode.md) |
 | State export | `$XDG_RUNTIME_DIR/makima-state.json` including `lifecycle`, `errors`, `configs` — see [State JSON](../../reference/state-json.md) |
-| Trackpad modes | Pads emulated as standard system touchpad devices, or run as trackball or scroll pad, with haptic ticks — see [Trackpad](trackpad.md) |
+| Trackpad modes | Pads emulated as standard system touchpad devices, or run as a trackball, with haptic ticks — see [Trackpad](trackpad.md) |
 | Control socket | Pause/resume, Gaming Mode, enabling single configs or whole exclusive groups, analog export — see [IPC](../../reference/ipc.md) |
 | Reinitializing lifecycle | After device reconnect or resume, emits `lifecycle: "reinitializing"` so the tray can show amber without a spurious error |
 | Steam Deck keycodes | `BTN_GRIPL/R/L2/R2` for back paddles via patched `evdev` crate |
