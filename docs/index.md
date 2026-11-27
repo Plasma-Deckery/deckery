@@ -6,17 +6,17 @@ The Steam Deck is a genuinely capable handheld computer. Deckery's goal is to ge
 
 ## Usage
 
-Deckery runs as a set of background services. After installation, **Deckery** appears in your application launcher — opening it starts the system tray icon.
+Deckery runs as a set of background services that start with your desktop session. The tray icon in the taskbar shows their status. If you quit the tray, start it again with **Deckery** in your application launcher.
 
 ![Deckery tray menu](assets/tray-cropped.png)
 
-The tray icon shows service status at a glance and gives quick access to:
+The tray menu gives quick access to:
 
-- **Pause / Resume** controller remapping (makima)
-- **Restart** individual services if something goes wrong
-- **Enable / Disable** the on-screen display overlay
-- **Open config folder** to edit your button mappings
-- **Search for updates**
+- **Pause / Resume** controller remapping, and **Start / Stop / Restart Deckery**
+- **Restart HUD** and the **Onscreen Display** toggle
+- **Steam Input** status: click it while it is yellow to turn off Steam's desktop controller bindings
+- **Controller Bindings**: turn configs on and off, and open your own or the shipped config folder
+- **Updates**: shows when a new version of Deckery is available
 
 Press the **left stick** on your Steam Deck to open the HUD overlay — it shows exactly what every button does in the current context, live.
 
