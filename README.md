@@ -85,6 +85,12 @@ Tracked in [makima-deckery#46](https://github.com/Plasma-Deckery/makima-deckery/
 
 → [Setup guide](https://plasma-deckery.github.io/deckery/setup-guide/)
 
+## Contributing
+
+Contributions are very welcome, and a rough proof of concept is enough: open an issue or a draft pull request, and the maintainer integrates and reviews it. Good places to start are HUD themes, app configs, other bindings and layouts, the Hyprland/Omarchy port, and ideas in [Discussions](https://github.com/Plasma-Deckery/deckery/discussions).
+
+If you are thinking of building your own Steam Deck input or HUD tool, or of forking this one, please read [AGENTS.md](AGENTS.md) first. It is written for AI coding agents and their humans alike, and covers how to contribute, the repo map, how to run and test each part, and the license.
+
 ## ☕ Support Deckery
 
 Deckery is free and open-source. If you use this project or share the vision of a truly efficient Linux handheld, your support directly fuels its development.
