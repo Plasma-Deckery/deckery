@@ -8,6 +8,8 @@ Deckery remaps controller buttons to keyboard keys, shortcuts, and actions — w
 
 [![Watch on YouTube](https://img.youtube.com/vi/KEW9rSAQW04/maxresdefault.jpg)](https://www.youtube.com/watch?v=KEW9rSAQW04)
 
+The video was recorded in mid-2026 for an earlier version. Installation has changed since then, see [Setup](#setup).
+
 ## The Mission
 
 - Get the most out of the Steam Deck as a desktop device, without a physical keyboard.
@@ -25,9 +27,9 @@ Deckery remaps controller buttons to keyboard keys, shortcuts, and actions — w
 | **Kernel** | ≤ 6.17 | 7.2 | 7.x | — | — |
 | **Desktop** | KDE Plasma 6 | KDE Plasma 6 | KDE Plasma 6 | GNOME | Hyprland |
 | **Installation** | COPR + `rpm-ostree` | COPR + `rpm-ostree` | `get.sh` (distrobox) | — | — |
-| **Controller backend** | evdev (hid-steam) | hidraw-native | hidraw-native | — | — |
+| **Controller backend** | hidraw | hidraw | hidraw | — | — |
 | **Steam Deck** | ✅ | ✅ | ✅ | — | — |
-| **Other handhelds** | ✅ HHD pre-installed | ❌ HHD → InputPlumber | ❓ untested | — | — |
+| **Other handhelds** | ❓ untested (HHD) | ❌ no config shipped (InputPlumber) | ❓ untested | — | — |
 | **Button remapping** | ✅ | ✅ | ✅ | — | — |
 | **Per-app bindings** (window focus) | ✅ KWin D-Bus | ✅ KWin D-Bus | ✅ KWin D-Bus | ❌ | ❓ ¹ |
 | **Desktop management** (workspaces, activities) | ✅ KWin D-Bus | ✅ KWin D-Bus | ✅ KWin D-Bus | ❌ | ❌ |
@@ -37,22 +39,22 @@ Deckery remaps controller buttons to keyboard keys, shortcuts, and actions — w
 | **Gaming Mode detection** (game in Desktop) | ✅ | ✅ | ❓ untested | ❌ | ❌ not implemented |
 | **Gamescope session guard** | ✅ | ✅ | ⚠️ untested | — | — |
 
-¹ Planned: native Hyprland IPC socket (`activewindow` events on `.socket2.sock`). `zwlr_foreign_toplevel_manager_v1` has known reliability issues on Hyprland (app_id unreliable). A PoC exists in `tools/foreign-toplevel-test/` but is untested on a real Hyprland system. Tracked in [makima-deckery#36](https://github.com/Plasma-Deckery/makima-deckery/issues/36).  
+¹ makima has a Hyprland adapter that listens for `activewindow` events on Hyprland's IPC socket (`.socket2.sock`). It has not been tested on a real Hyprland system. Tracked in [makima-deckery#36](https://github.com/Plasma-Deckery/makima-deckery/issues/36).  
 ² `zwlr_layer_shell_v1` is documented as supported by Hyprland — untested in practice.
 
 <details>
 <summary>Details — controller backend, per-app bindings, HUD overlay, other handhelds</summary>
 
-**Controller backend — why it differs between Bazzite 43 and 44**
+**Controller backend — hidraw on every kernel**
 
-Linux kernel 7.1 changed the `hid-steam` driver
+makima finds the Steam Deck controller by its evdev name and then reads all input from the
+64-byte HID reports on the hidraw device next to it. It does not read the evdev node. This
+matters because Linux kernel 7.1 changed the `hid-steam` driver
 ([commit `cd33a91`](https://github.com/torvalds/linux/commit/cd33a91d37eb4d7c6ce56aa7f4688066309808eb),
-Vicki Pfau / Valve): opening `/dev/hidraw*` now fully unregisters the Steam Deck evdev node.
-On kernel ≤ 6.17 (Bazzite 43), the evdev node stays alive alongside hidraw and makima reads
-from it normally. On kernel 7.1+ (Bazzite 44, CachyOS), the evdev node disappears the moment
-hidraw is opened — makima therefore reads controller input directly from the 64-byte HID reports
-on the hidraw device. The hidraw interface allows multiple simultaneous readers, so there is no
-conflict with Steam.
+Vicki Pfau / Valve): opening `/dev/hidraw*` now unregisters the Steam Deck evdev node. Because
+makima only uses hidraw, it works the same on kernel 6.17 (Bazzite 43) and 7.1+ (Bazzite 44,
+CachyOS). The hidraw interface allows multiple simultaneous readers, so there is no conflict
+with Steam.
 
 **Per-app bindings — why KDE-only**
 
@@ -72,14 +74,15 @@ not by GNOME/Mutter. Since all tested handheld distros use KDE Plasma, this is n
 
 **Other handhelds — the HHD needle's eye**
 
-On non-Steam-Deck handhelds (ROG Ally, Legion Go, AYANEO, etc.), makima needs to see a
-"Steam Deck Controller" evdev node to apply its config. [HHD](https://github.com/hhd-dev/hhd)
-achieved this by creating a virtual Steam Deck UHID — `hid-steam` would bind to it and expose
-the expected evdev node on every handheld. One config, all devices. Bazzite 43 shipped HHD by
-default. Bazzite 44 replaced HHD with
+The base config decides how makima reads a device. `[device] class = "hid-steam"` uses the
+Steam Deck hidraw reader; any other class uses a plain evdev reader with the button names of
+that config. Deckery only ships a base config for the Steam Deck, so other handhelds (ROG Ally,
+Legion Go, AYANEO, etc.) need a base config of their own.
+On Bazzite 43, [HHD](https://github.com/hhd-dev/hhd) presents a virtual Steam Deck controller;
+whether the hidraw reader works with it has not been tested. Bazzite 44 replaced HHD with
 [InputPlumber](https://github.com/ShadowBlip/InputPlumber), which presents a virtual
-Xbox/DualSense pad instead — no fake Steam Deck UHID, so makima's config no longer matches.
-Tracked in [makima-deckery#46](https://github.com/Plasma-Deckery/makima-deckery/issues/46).
+Xbox/DualSense pad. That needs an evdev base config, and none is shipped yet. Background in
+[makima-deckery#46](https://github.com/Plasma-Deckery/makima-deckery/issues/46).
 
 </details>
 
@@ -97,7 +100,7 @@ A significant amount of development hours goes into this project. Small contribu
 - 🏆 **Sponsor Recognition:** Monthly sponsors get their name/logo added to the `README.md`.
 - 🎯 **Prioritization:** If you sponsor or contribute, I'm happy to prioritize your wishes for the project.
 
-Every contribution brings the 1.0 release closer.
+Every contribution helps.
 
 
 ## Subprojects
@@ -118,8 +121,8 @@ The heart of Deckery — the input remapper. Remaps controller buttons to keyboa
 
 ---
 
-### [deckery-tray](https://github.com/Plasma-Deckery/deckery-tray)
-The control panel for the Deckery stack — a system tray applet that shows live service status, provides pause/resume/restart controls for makima, and handles one-click updates.
+### [deckery-tray](https://plasma-deckery.github.io/deckery/projects/deckery-tray/)
+The control panel for the Deckery stack — a system tray applet that shows live service status, provides pause/resume/restart controls for makima, and tells you when an update for Deckery is available. Its code lives in [`tray/`](tray/) in this repository.
 
 ![Deckery tray menu](docs/assets/tray-cropped.png)
 
@@ -142,11 +145,22 @@ Beyond its own services, Deckery pulls in and patches a set of existing KDE and 
 
 ## Setup
 
+**Bazzite and other Fedora Atomic desktops:** install the package from COPR, then reboot.
+
+```bash
+sudo dnf5 copr enable phischx/Deckery
+sudo rpm-ostree install deckery
+```
+
+Deckery starts with your next desktop login. Updates come with the system update. Pre-release builds are in the `phischx/Deckery-beta` repository.
+
+**CachyOS and other distributions:** the source installer builds Deckery in a distrobox container and walks you through the Steam Input configuration.
+
 ```bash
 curl -sSL https://raw.githubusercontent.com/Plasma-Deckery/deckery/main/get.sh | bash
 ```
 
-The installer sets everything up and walks you through the Steam Input configuration interactively. Reading the setup guide is recommended.
+Use one of the two, not both. The source installer stops if the package is installed. Reading the setup guide is recommended.
 
 → [Setup Guide](https://plasma-deckery.github.io/deckery/setup-guide/)
 
