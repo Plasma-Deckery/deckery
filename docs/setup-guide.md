@@ -132,7 +132,7 @@ This fetches the latest release tag and re-runs the installer — the same steps
 
 ### Package install
 
-If you want Steam's own desktop controller bindings back, close Steam and restore them first, while Deckery is still installed:
+If you want Steam's own desktop controller bindings back, restore them **before removing the package**, with Steam closed. The command is part of the package and is gone once it is removed:
 
 ```bash
 python3 /usr/lib/deckery/tray/steam_bridge.py --remove
