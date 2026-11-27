@@ -7,6 +7,15 @@ There are two ways to install Deckery. Use one of them, not both.
 - **Package (recommended):** Bazzite and other Fedora Atomic desktops with KDE Plasma. Deckery is a system package and is updated with your system.
 - **Source install:** CachyOS and other distributions, and developers. A script builds Deckery in a distrobox container.
 
+Which version you get today (November 2026):
+
+| Path | Version |
+|---|---|
+| `phischx/Deckery` (stable) | 0.5.0 |
+| `phischx/Deckery-beta` | 2.0.0 beta (`2.0.0~beta1`) |
+| `get.sh` | the latest release tag, currently 0.5.0; there is no 2.0 tag yet |
+| `get.sh --main` | the current `main` branch (development) |
+
 ### Bazzite / Fedora Atomic: package
 
 **Requirements:** Bazzite or another Fedora Atomic desktop with KDE Plasma 6 (Wayland), Fedora 43 or 44, x86_64.
@@ -98,7 +107,7 @@ rpm-ostree refresh-md -f
 rpm-ostree upgrade
 ```
 
-This updates your whole system, not only Deckery, and can take a while. Restart your device afterwards. Until you do, the tray shows **Restart to finish updating to vX**.
+This updates your whole system, not only Deckery, and can take a while. [Updates](reference/updates.md#packaged-installs) explains how the tray decides that an update is available. Restart your device afterwards. Until you do, the tray shows **Restart to finish updating to vX**.
 
 You can run the same two commands yourself. Bazzite's automatic update can skip an update that only changes layered packages such as Deckery, so use **Update now** or the commands above.
 
@@ -114,7 +123,7 @@ To update manually:
 bash <(curl -sSL https://raw.githubusercontent.com/Plasma-Deckery/deckery/main/get.sh)
 ```
 
-This fetches the latest release tag and re-runs the installer — the same steps the tray menu triggers.
+This fetches the latest release tag and re-runs the installer — the same steps the tray menu triggers. See [Updates](reference/updates.md#source-installs) for details.
 
 !!! warning "Do not use `git pull && install.sh` to update"
     That would stay on the `main` branch rather than checking out the latest release tag. Use `get.sh` to update a source install.

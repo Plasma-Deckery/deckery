@@ -115,6 +115,11 @@ buttons rather than checkboxes, inside a submenu named after the active one
 ("KDE Desktop Layout: Vertical"). Two members binding the same button is not a
 conflict — that is the whole point of the group.
 
+A member gated to a compositor that is not running (`requires_compositor`) is
+never chosen. If your recorded choice is such a member, the alphabetically first
+member that can run takes its place for this session; the recorded choice itself
+stays and applies again under its compositor.
+
 A group can also be switched off entirely, through the **Enabled** item at the
 top of that submenu. This is deliberately not a member choice: the picked member
 is remembered while the group is off, so switching it back on returns there

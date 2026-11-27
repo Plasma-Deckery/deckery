@@ -152,7 +152,7 @@ sudo dnf5 copr enable phischx/Deckery
 sudo rpm-ostree install deckery
 ```
 
-Deckery starts with your next desktop login. Updates come with the system update. Pre-release builds are in the `phischx/Deckery-beta` repository.
+Deckery starts with your next desktop login. Updates come with the system update. Pre-release builds are in the `phischx/Deckery-beta` repository: today the stable repository serves 0.5.0 and the beta repository the 2.0.0 beta.
 
 **CachyOS and other distributions:** the source installer builds Deckery in a distrobox container.
 
@@ -160,7 +160,7 @@ Deckery starts with your next desktop login. Updates come with the system update
 curl -sSL https://raw.githubusercontent.com/Plasma-Deckery/deckery/main/get.sh | bash
 ```
 
-Use one of the two, not both. The source installer stops if the package is installed. Reading the setup guide is recommended.
+It installs the latest release tag, currently 0.5.0; there is no 2.0 tag yet. Use one of the two, not both. The source installer stops if the package is installed. Reading the setup guide is recommended.
 
 → [Setup Guide](https://plasma-deckery.github.io/deckery/setup-guide/)
 
