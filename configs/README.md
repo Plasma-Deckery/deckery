@@ -69,8 +69,8 @@ it again. Deckery notices either within a second, without a restart.
 | `Steam Deck Trackpads.toml` | `[trackpad]` — pad modes, haptics, KDE input settings |
 | `KDE Desktop.toml`, `Hyprland Desktop.toml` | Window control, one per compositor |
 | `KDE Desktop Layout *.toml` | Virtual-desktop navigation — at most one is active |
-| `Voice Control.toml` | Push-to-talk |
-| `apps/*.toml` | Per-application overrides |
+| `Voice Control.toml` | Voice input binding for OpenWhispr |
+| `apps/*.toml` | Per-application overrides: Claude Desktop, Dolphin, Firefox, Konsole |
 
 ## Who wins
 
@@ -131,10 +131,10 @@ disabled = ["Voice Control", "Firefox"]
 | `[groups] disabled` | Groups switched off as a whole — no member of them is active |
 | `[modules] disabled` | Everything else you switched off: plain modules and app overrides alike |
 
-Deckery rewrites the file whenever you toggle something in the tray, and it is
-the only file here Deckery writes. It is machine state, so it carries no
-comments — this section is its documentation, and it is rewritten with the rest
-of this file on every start.
+Deckery rewrites the file whenever you toggle something in the tray. Apart from
+this README, it is the only file here Deckery writes. It is machine state:
+comments in it do not survive the first rewrite — this section is its
+documentation, and it is rewritten with the rest of this file on every start.
 
 Only your deviations are recorded. Anything that appears nowhere in the file is
 on, which is what lets a newly shipped module arrive already active.
