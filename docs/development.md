@@ -1,6 +1,6 @@
 # Development
 
-Deckery is three repos: [deckery](https://github.com/Plasma-Deckery/deckery) (tray, shipped configs, installer, packaging), [makima-deckery](https://github.com/Plasma-Deckery/makima-deckery) (the input daemon, Rust) and [deckery-hud](https://github.com/Plasma-Deckery/deckery-hud) (the overlay, Python). Each one has its own spec file and is built as its own package.
+Deckery is three repos: [deckery](https://github.com/Plasma-Deckery/deckery) (tray, shipped configs, installer, packaging), [makima-deckery](https://github.com/Plasma-Deckery/makima-deckery) (the input daemon, Rust) and [deckery-hud](https://github.com/Plasma-Deckery/deckery-hud) (the overlay, Python). Each keeps its spec files in `packaging/`. The deckery repo builds two packages: `deckery`, the meta-package that also carries the shipped configs (`/usr/share/deckery/`), and `deckery-tray`.
 
 ## Dev install
 
