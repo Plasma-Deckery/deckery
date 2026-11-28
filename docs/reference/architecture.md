@@ -62,14 +62,14 @@ See [Configuration](../configuration.md) for the layering rules and [Config Regi
 | Area | Files |
 |---|---|
 | Config | `config.rs` (parse + merge), `config_registry.rs` (discovery, layering, activation), `preferences.rs`, `resolver.rs` (which binding a press resolves to), `settings.rs` (`[settings]` values and their defaults) |
-| Session | `session.rs` — what desktop session this is and what is focused; no crate dependencies |
+| Session | `session.rs` — what desktop session this is and what is focused; `desktop_detect.rs` — which desktop is running (`XDG_CURRENT_DESKTOP`, first supported entry of a list, else the running `kwin_wayland` / `Hyprland` / `sway` / `niri` process). Neither depends on anything else in the crate |
 | Devices | `udev_monitor.rs` (watches udev, reinit on error or resume), `resume_watcher.rs` (logind `PrepareForSleep`), `device_tasks.rs` (starts and restarts a device's tasks), `virtual_devices.rs` |
 | Input | `event_loop/` — one device's reader: `read_event.rs` (raw events in), `convert_event.rs` (what an event means), `sticks.rs` (cursor/scroll loops), `ipc.rs` (control socket), `state.rs` (what the overlay reads); `decode.rs` (raw Steam Deck event → logical event, pure) |
 | Decisions | `machine.rs` (pure decisions: emit, pause, Gaming Mode, haptics), `ledger.rs` (every pressed output key; the only source of key-ups) |
 | Output | `output/` — `action.rs` (effects as data), `outputs.rs` (the ports: uinput devices, state, commands, internal, haptics, plus a tap for logs and tests); `subprocess.rs` (runs command bindings) |
 | Trackpads | `device_session.rs` (pad setup), `trackpad.rs`, `trackpad_router.rs`, `mt_trackpad.rs`, `gesture_pad.rs`, `trackball.rs`, `scroll_pad.rs` (placeholder), `kde_input_defaults.rs` |
 | Gaming Mode | `game_focus.rs` (which game is focused, with the focus delay), `steam_detector.rs`, `auto_mute.rs` + `auto_mute/` (PipeWire) |
-| Compositor | `compositor/` — one adapter per desktop (`kde.rs`, `hyprland.rs`, `fallback.rs`) |
+| Compositor | `compositor/` — one adapter per desktop: `kde.rs` (KWin script), `hyprland.rs` (IPC sockets under `$XDG_RUNTIME_DIR/hypr/<signature>/`, `/tmp/hypr/` for older Hyprland), `fallback.rs` (sway, niri: polling). See [Plain modules](../configuration.md#plain-modules) for how the detected desktop gates `requires_compositor` |
 | State out | `state_export.rs` (build the snapshot), `state_writer.rs` (write it, skipping unchanged content) |
 | Controller | `deckery-controller/` — separate crate for the Deck's hidraw I/O, see [deckery-controller](../projects/deckery-controller.md) |
 

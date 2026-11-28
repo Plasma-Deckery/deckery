@@ -19,7 +19,7 @@ The heart of Deckery — the input remapper. Reads the Steam Deck's controller r
 | Change | Description |
 |---|---|
 | Bug fixes | D-Pad remapping, x11rb Wayland crash, evdev reconnect on device error |
-| Event-driven window focus | KWin D-Bus script replaces `kdotool` subprocess spawning — no polling, no latency |
+| Event-driven window focus | KWin D-Bus script (KDE) or Hyprland's event socket replaces `kdotool` subprocess spawning — no polling, no latency. The desktop is detected from the session environment, or from the running compositor process |
 | Config inheritance | App overrides only declare what differs; base config is merged at runtime |
 | Config registry | Configs discovered from two directories rather than an include list, layered by who wrote them, with enable/disable IPC, exclusive groups, and live `state.json` export — see [App Config](app-config.md) and [Config Registry architecture](https://github.com/Plasma-Deckery/makima-deckery/blob/main/docs/config-registry.md) |
 | Binding attributes | `label`, `note`, `silent`, `haptic`, `no_pause`, `while_gaming` per binding — see [Bindings](bindings.md) |

@@ -42,9 +42,11 @@ An app config therefore inherits bindings, settings and trackpad behaviour from 
 
 ## Event-driven window focus
 
-Window focus changes are detected via a KWin D-Bus script (`kwin_watcher`), which registers `org.makima.watcher` on the session bus and receives a callback from `workspace.windowActivated` on every focus change.
+On KDE, window focus changes are detected via a KWin D-Bus script (`kwin_watcher`), which registers `org.makima.watcher` on the session bus and receives a callback from `workspace.windowActivated` on every focus change.
 
 This replaces the previous approach of spawning a `kdotool` subprocess on every button press to query the active window — eliminating CPU load and latency. No polling, no subprocess spawning, no external tool dependency.
+
+On Hyprland, makima listens on Hyprland's own event socket (`.socket2.sock` under `$XDG_RUNTIME_DIR/hypr/<signature>/`, or `/tmp/hypr/` on older releases) — event-driven as well. sway and niri are queried on demand (polling). Which of these applies follows from the desktop makima detects at startup; see [Plain modules](../../configuration.md#plain-modules).
 
 ## Enabling and disabling configs
 
