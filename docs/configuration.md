@@ -68,8 +68,9 @@ The Steam Deck configuration is split where the split buys something. Buttons, s
 | `Steam Deck Trackpads.toml` | `[trackpad]` — pad modes, haptics, KDE input settings |
 | `KDE Desktop.toml`, `Hyprland Desktop.toml` | Window control, gated per compositor |
 | `KDE Desktop Layout *.toml` | Virtual-desktop navigation — Horizontal, Vertical or Grid, at most one active |
-| `Voice Control.toml` | Push-to-talk binding |
-| `apps/*.toml` | Per-application overrides |
+| `Voice Control.toml` | Voice input binding for OpenWhispr |
+| `apps/*.toml` | Per-application overrides: Claude Desktop, Dolphin, Firefox, Konsole |
+| `preferences.toml` | Not a config: the default choice for each exclusive group, copied into your folder once (see [Remembering your choices](#remembering-your-choices)) |
 
 To retune your trackpad haptics you copy `Steam Deck Trackpads.toml` into `~/.config/deckery/` and edit that one file — it is the most-tuned config Deckery ships, and the one where owning the whole file is a fair price.
 
@@ -113,6 +114,11 @@ can never end up with two active members. The tray draws the members as radio
 buttons rather than checkboxes, inside a submenu named after the active one
 ("KDE Desktop Layout: Vertical"). Two members binding the same button is not a
 conflict — that is the whole point of the group.
+
+A member whose `requires_compositor` does not match the detected desktop (see
+[Plain modules](#plain-modules)) is never chosen. If your recorded choice is such a member, the alphabetically first
+member that can run takes its place for this session; the recorded choice itself
+stays and applies again under its compositor.
 
 A group can also be switched off entirely, through the **Enabled** item at the
 top of that submenu. This is deliberately not a member choice: the picked member
@@ -203,11 +209,15 @@ L1-Right = { run = ["qdbus org.kde.KWin /KWin nextDesktop"], label = "Next Deskt
 
 `label` is what the HUD overlay shows for that button.
 
-`[hints]` labels shortcuts that already work without a binding of their own — R5 emits Ctrl, so `KEY_LEFTCTRL-KEY_UP = "Jump to Top"` shows on Up while R5 is held. Hints from the base config and an app override merge key by key; an empty label removes an inherited hint for that app:
+`[hints]` labels shortcuts that already work without a binding of their own — R5 emits Ctrl, so `KEY_LEFTCTRL-KEY_UP = "Jump to Top"` would show on Up while R5 is held. The base config ships such Ctrl hints, for example Delete Word and Word Left/Right; that is where those HUD labels come from. Hints from the base config and an app override merge key by key; an empty label removes an inherited hint for that app:
 
 ```toml
 [hints]
 KEY_LEFTCTRL-KEY_BACKSPACE = ""   # the base hint does not apply here
 ```
 
-Refer to the [makima-deckery](https://github.com/Plasma-Deckery/makima-deckery) README for the full reference including trackpad modes and gaming mode.
+The full reference is on these pages: [Bindings](projects/makima-deckery/bindings.md) (binding forms and attributes), [App Config](projects/makima-deckery/app-config.md) (app overrides and the `[settings]` keys), [Trackpad](projects/makima-deckery/trackpad.md) and [Gaming Mode](projects/makima-deckery/gaming-mode.md).
+
+## HUD settings
+
+The HUD's own settings — its design, theme, on-screen display, size and screen — are not part of these configs. They live in `~/.config/deckery-hud/settings.toml`, which the HUD creates with all keys commented out on its first start. Keep them out of `~/.config/deckery/`: makima reads every `.toml` file there as a binding config. This settings file comes with deckery-hud 2.0.0~beta1, currently on the beta channel; see [deckery-hud](projects/deckery-hud.md).
