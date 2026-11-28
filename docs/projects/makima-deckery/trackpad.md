@@ -53,7 +53,7 @@ on_press   = { duration_us = 8000, count = 3 }
 on_release = [{ duration_us = 8000, count = 1, pause_ms = 40 }, { duration_us = 4000, count = 1 }]
 ```
 
-What decides *when* a movement tick fires (`pixel_interval`) is a key of the pad section, never of the haptic. A haptic still written in the old flat form with `pixel_interval` inside it is ignored with a warning.
+What decides *when* a movement tick fires (`pixel_interval`) is a key of the pad section, never of the haptic. A haptic still written in the old flat form with `pixel_interval` inside it is ignored with a warning, and that key falls back to its default.
 
 Each event takes four fields, each with its own default if omitted:
 
@@ -171,7 +171,7 @@ These are tested values; the shipped `Steam Deck Trackpads.toml` carries the sam
 | `grid` | cells per pad side | `8` | Detent raster for `on_movement` and `on_roll`: the pad is split into `grid` × `grid` cells (each `65536 / grid` raw units wide). Whole number from 1 to 65 536. |
 | `click_pressure` | raw u16 | firmware default | Physical click threshold, as in `mt-trackpad`. |
 
-Velocities are measured in raw pad units, not pixels, so whether a flick flings does not change with `sensitivity`. Every key is optional and parsed on its own: an invalid value or an unknown key logs a warning, and that key falls back to its default while the others stay as written.
+Velocities are measured in raw pad units, not pixels, so whether a flick flings does not change with `sensitivity`. Every key is optional and parsed on its own: an invalid value or an unknown key logs a warning, and that key falls back to its default while the others stay as written. Keys that only `mt-trackpad` reads, such as `pixel_interval`, count as unknown here and are warned about too.
 
 ### The grid
 

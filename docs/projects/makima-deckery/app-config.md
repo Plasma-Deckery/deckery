@@ -16,7 +16,7 @@ match_window_class = ["firefox", "org.mozilla.firefox"]
 [remap]
 R1-Left  = { keys = ["KEY_LEFTALT", "KEY_LEFT"],  label = "Back" }
 R1-Right = { keys = ["KEY_LEFTALT", "KEY_RIGHT"], label = "Forward" }
-R1-Up    = { keys = ["KEY_LEFTCTRL", "KEY_R"],    label = "Reload" }
+R1-Y     = { keys = ["KEY_LEFTCTRL", "KEY_R"],    label = "Reload" }
 ```
 
 The window class comes from the focused window's `resourceClass` property in KWin. Several classes can be listed — Wayland and X11 often report different ones for the same application.
@@ -42,9 +42,11 @@ An app config therefore inherits bindings, settings and trackpad behaviour from 
 
 ## Event-driven window focus
 
-Window focus changes are detected via a KWin D-Bus script (`kwin_watcher`), which registers `org.makima.watcher` on the session bus and receives a callback from `workspace.windowActivated` on every focus change.
+On KDE, window focus changes are detected via a KWin D-Bus script (`kwin_watcher`), which registers `org.makima.watcher` on the session bus and receives a callback from `workspace.windowActivated` on every focus change.
 
 This replaces the previous approach of spawning a `kdotool` subprocess on every button press to query the active window — eliminating CPU load and latency. No polling, no subprocess spawning, no external tool dependency.
+
+On Hyprland, makima listens on Hyprland's own event socket (`.socket2.sock` under `$XDG_RUNTIME_DIR/hypr/<signature>/`, or `/tmp/hypr/` on older releases) — event-driven as well. sway and niri are queried on demand (polling). Which of these applies follows from the desktop makima detects at startup; see [Plain modules](../../configuration.md#plain-modules).
 
 ## Enabling and disabling configs
 
@@ -90,6 +92,6 @@ the line. Clicking either opens a scrollable dialog with the full message.
 
 | Attribute | Meaning |
 |---|---|
-| `no_pause = true` | Binding fires even when makima is paused (e.g. HUD is open) |
-| `CUSTOM_MODIFIERS` | Defines which buttons act as modifier keys in this config |
-| `GRAB_DEVICE = "true"` | Enables exclusive evdev grab (`EVIOCGRAB`) for this device. **Off by default** — must be an explicit opt-in. With grab active, no other process receives events from the device node. See [deckery-controller](../deckery-controller.md) for grab details. |
+| `no_pause = true` (on a binding) | Binding fires even when makima is paused (e.g. HUD is open) — see [Bindings](bindings.md) |
+| `CUSTOM_MODIFIERS` (in `[settings]`) | Defines which buttons act as modifier keys in this config |
+| `GRAB_DEVICE = "true"` (in `[settings]` of a base config) | Takes the evdev node exclusively (`EVIOCGRAB`), so no other process receives its events. **Off by default.** Applies only to evdev-class devices: the Steam Deck (`class = "hid-steam"`) is read from hidraw, and this setting has no effect on it. |

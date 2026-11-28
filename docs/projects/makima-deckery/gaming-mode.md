@@ -2,7 +2,7 @@
 
 Makima remaps controller buttons to keyboard and mouse events. In desktop use that's exactly what you want — but when a game is running, the game already reads the controller directly. With makima's remaps active at the same time, every button press arrives twice: once as the original controller input the game reads, and once as the keyboard event makima emits. The result is double inputs — pressing D-Pad up causes both a jump (from the game reading the D-Pad) and another jump (from the arrow key makima emitted).
 
-Gaming Mode solves this by deactivating all of makima's bindings for as long as it's active. The game gets the controller to itself.
+Gaming Mode solves this by deactivating makima's bindings for as long as it's active — all except the few marked `while_gaming`, such as the QAM brightness and media keys. The game gets the controller to itself.
 
 ## Activating Gaming Mode
 
@@ -25,7 +25,7 @@ Switching desktops with L1 + D-pad passes over a game's window on the way. If th
 
 ### Muting a game you switched away from
 
-With `auto_mute = true` — on in the shipped config — a game is muted while you are on another window and unmuted when you come back. Only the game's own sound is touched, not Steam or anything else that is playing, and it works for Flatpak emulators such as Dolphin too.
+With `auto_mute = true` — on in the shipped config — a game is muted while you are on another window and unmuted when you come back. Only the game's own sound is touched, not Steam or anything else that is playing, and it works for Flatpak emulators such as Dolphin too, as long as they were started from Steam.
 
 ---
 
