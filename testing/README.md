@@ -27,8 +27,8 @@ What it checks:
 | Unknown keys are refused | a misspelt key in `[module]` or a misspelt section name is an error, while button names stay free-form |
 | A group switches off and remembers | disabling a whole exclusive group keeps the member choice, so switching it back on returns there |
 | The base config cannot be switched off | over the socket either, not just in the tray — and memory does not run away |
-| The state file comes back | recreated after being swept out of `/tmp`, without waiting for the state to change |
-| A malformed state file does not blank the tray | `/tmp` is mode 1777, so one field of the wrong shape must not cost the whole menu |
+| The state file comes back | recreated after being deleted, without waiting for the state to change |
+| A malformed state file does not blank the tray | one field of the wrong shape must not cost the whole menu |
 
 Run it on the machine Deckery runs on — the host after a local install, or
 inside a test VM after deploying there. Exit code 0 when everything passes.
@@ -79,9 +79,9 @@ All scripts look for VM images under `~/VMs`. Override with `VM_ROOT=/other/path
 
 **VM disk:** `~/VMs/bazzite-test/install-disk.qcow2`  
 **UEFI vars:** `~/VMs/bazzite-test/OVMF_VARS.qcow2`  
-**Snapshot (clean, no Deckery):** `snap-bazzite44-clean`  
+**Snapshot (clean, no Deckery):** `snap-bazzite44-clean`; further snapshots of release states are listed by `qemu-img snapshot -l ~/VMs/bazzite-test/install-disk.qcow2`  
 **SSH:** `localhost:2222`, user `liveuser`, key `~/.ssh/vm_key`  
-**Deckery version:** 0.4.0-1 (rpm-ostree, from `phischx/Deckery-beta` COPR)
+**Deckery:** packaged install (rpm-ostree, from the `phischx/Deckery` or `phischx/Deckery-beta` COPR); check the version in the VM with `rpm -q deckery`
 
 ### Scripts
 
@@ -119,7 +119,7 @@ bash testing/controller-detach.sh
 ### Installing / updating Deckery via rpm-ostree
 
 ```bash
-# Enable beta COPR (builds on every push to main), disable stable
+# Enable beta COPR (built from main), disable stable
 ssh ... liveuser@localhost "sudo dnf5 copr enable phischx/Deckery-beta -y"
 ssh ... liveuser@localhost "sudo dnf5 copr disable phischx/Deckery -y"
 
@@ -294,7 +294,7 @@ bash testing/pizzarchy-controller-detach.sh
 
 `controller-route.py` is a GTK3 system tray app that routes the Steam Deck controller (USB `28de:1205`) between the host and any running QEMU VM with one click.
 
-Every three seconds it lists the running `qemu-system` processes, takes each one's `-monitor unix:` socket and `-name`, and asks each monitor (`info usb`) which VM currently holds the controller. The menu shows "Host" plus one entry per VM, with a check mark on the current owner. Picking an entry detaches the controller from the VM that has it and `device_add`s it into the new one — the same `usb-host,bus=xhci.0,…,id=steamctrl` command the `*-controller-attach.sh` scripts send, so the tray and the scripts can be mixed freely. VMs without a monitor socket (such as unrelated QEMU instances) are not listed.
+Every three seconds it lists the running `qemu-system` processes, reads each one's `-monitor unix:` socket and `-name` from its command line (`/proc/<pid>/cmdline`, so names with spaces such as "Bazzite 44" stay whole), and asks each monitor (`info usb`) which VM currently holds the controller. The menu shows "Host" plus one entry per VM, with a check mark on the current owner. Picking an entry detaches the controller from the VM that has it and `device_add`s it into the new one — the same `usb-host,bus=xhci.0,…,id=steamctrl` command the `*-controller-attach.sh` scripts send, so the tray and the scripts can be mixed freely. VMs without a monitor socket (such as unrelated QEMU instances) are not listed.
 
 You normally don't start it by hand: `vm-start.sh`, `cachyos-vm-start.sh`, `pizzarchy-vm-start.sh` and `pizzarchy-install-start.sh` all call `ensure-controller-tray.sh`, which starts the tray in the background (log: `/tmp/controller-route.log`) unless one is already running. To start it manually:
 
