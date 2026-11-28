@@ -39,7 +39,7 @@ The video was recorded in mid-2026 for an earlier version. Installation has chan
 | **Gaming Mode detection** (game in Desktop) | ✅ | ✅ | ❓ untested | ❌ | ❌ not implemented |
 | **Gamescope session guard** | ✅ | ✅ | ⚠️ untested | — | — |
 
-¹ makima has a Hyprland adapter that listens for `activewindow` events on Hyprland's IPC socket (`.socket2.sock`). It has not been tested on a real Hyprland system. Tracked in [makima-deckery#36](https://github.com/Plasma-Deckery/makima-deckery/issues/36).  
+¹ makima has a Hyprland adapter that listens for `activewindow` events on Hyprland's IPC socket (`.socket2.sock` under `$XDG_RUNTIME_DIR/hypr/`). Since makima-deckery 2.0.0~beta1-14 (beta channel) makima detects a Hyprland session and uses it. It is covered by unit tests only and has not been tested on a real Hyprland system. Tracked in [makima-deckery#36](https://github.com/Plasma-Deckery/makima-deckery/issues/36).  
 ² `zwlr_layer_shell_v1` is documented as supported by Hyprland — untested in practice.
 
 <details>
