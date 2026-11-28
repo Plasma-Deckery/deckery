@@ -17,7 +17,7 @@ The dotfiles are managed with [chezmoi](https://www.chezmoi.io/), which tracks c
 | `dot_config/private_powerdevilrc` | Power management — display timeout, auto-suspend, power button action |
 | `dot_local/share/kwin/scripts/steam-keyboard-focus-fix/` | Custom KWin script — restores focus after Steam OSK appears |
 | `dot_config/pipewire/filter-chain.conf.d/source-rnnoise.conf` | RNNoise voice filter |
-| `dot_config/deckery/symlink_Steam Deck Base.toml` | Symlink to the makima base config. Deckery ships that file under this name since the config directories became content-addressed; a link still carrying the old `Steam Deck.toml` name is no longer an override but a *second* base config claiming the same controller, which the tray now warns about |
+| `dot_config/makima/symlink_Steam Deck.toml` | Symlink to the Deckery base config as it was named before 2.0, in the old `~/.config/makima/` directory. See [Deckery files from before 2.0](#deckery-files-from-before-20) |
 | `dot_config/autostart/` | Autostart entries (Kando, OpenWhispr, Bitwarden) |
 | `dot_config/gtk-3.0/`, `dot_config/gtk-4.0/` | GTK theme, font, cursor settings |
 | `Brewfile` / `flatpaks.txt` | Package manifests |
@@ -29,7 +29,8 @@ The dotfiles are managed with [chezmoi](https://www.chezmoi.io/), which tracks c
 | `run_onchange_30-install-maximized-window-gaps.sh` | Installs the maximized-window-gaps KWin script via `kpackagetool6` |
 | `run_onchange_31-install-better-dynamic-workspaces.sh` | Installs the Kyanite KWin script |
 | `run_onchange_32-install-steam-keyboard-focus-fix.sh` | Enables the steam-keyboard-focus-fix KWin script and reloads KWin |
-| `run_onchange_40-install-udev-rules.sh` | Installs udev rules |
+| `run_onchange_40-install-udev-rules.sh` | Installs a udev rule that marks the Steam Deck and Xbox 360 pads as gamepads for Kando |
+| `run_always_50-lock-steam-vdf.sh` | Locks Steam's `desktop_neptune.vdf` with `chattr +i` on every apply |
 
 ## What is not tracked
 
@@ -37,6 +38,16 @@ The dotfiles are managed with [chezmoi](https://www.chezmoi.io/), which tracks c
 - Decky Loader install steps
 - Secrets and credentials
 - Actions performed through system settings GUIs that do not write to tracked config files
+
+## Deckery files from before 2.0
+
+A few tracked files belong to an early Deckery setup and do not match how Deckery works now. Applying them next to a current Deckery install causes conflicts:
+
+| File | Then | Now |
+|---|---|---|
+| `dot_config/makima/symlink_Steam Deck.toml` | makima's config, linked to `configs/Steam Deck.toml` in a Deckery checkout | Deckery reads `~/.config/deckery/`, and the base config is `Steam Deck Base.toml` |
+| `dot_config/systemd/user/makima.service`, `makima-resume-watcher.service`, `dot_local/bin/executable_makima-resume-watcher` | a hand-written unit running `~/.local/bin/makima`, plus a script that restarted it after suspend | the units come with Deckery, the binary is `makima-deckery`, and resume is handled inside makima |
+| `dot_local/share/Steam/controller_base/executable_desktop_neptune.vdf`, `run_always_50-lock-steam-vdf.sh` | an overridden Steam desktop controller config, locked against changes | Deckery selects its own controller config through Steam's configset, from the tray |
 
 ## A note on applying these configs
 

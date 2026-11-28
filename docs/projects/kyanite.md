@@ -7,10 +7,10 @@ KWin script for dynamic workspace management. Kyanite ensures there is always at
 
 ## Why it's in Deckery
 
-On a small screen, vertical workspace switching (rotating around the short edge) works better than horizontal. Kyanite's dynamic management means workspaces grow and shrink automatically as you open and close apps — one less thing to think about.
+Kyanite's dynamic management means workspaces grow and shrink automatically as you open and close apps — one less thing to think about. Deckery's L1 + D-pad desktop bindings come in three layouts, horizontal (the default), vertical and grid (see [Exclusive groups](../configuration.md#exclusive-groups)). The fork's single-column grid goes with the vertical layout.
 
 ## What was changed
 
 The upstream Kyanite supports multiple grid layouts. The Deckery fork patches in a **single-column vertical grid** layout, so workspace switching always moves up/down rather than left/right.
 
-Contributed back upstream as [MurderFromMars/Kyanite#3](https://github.com/MurderFromMars/Kyanite/pull/3).
+Contributed back upstream and merged as [MurderFromMars/Kyanite#3](https://github.com/MurderFromMars/Kyanite/pull/3).
