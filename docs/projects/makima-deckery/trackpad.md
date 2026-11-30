@@ -54,7 +54,7 @@ on_press   = { duration_us = 8000, count = 3 }
 on_release = [{ duration_us = 8000, count = 1, pause_ms = 40 }, { duration_us = 4000, count = 1 }]
 ```
 
-What decides *when* a movement tick fires (`pixel_interval`) is a key of the pad section, never of the haptic. A haptic still written in the old flat form with `pixel_interval` inside it is ignored with a warning.
+What decides *when* a movement tick fires (`pixel_interval`) is a key of the pad section, never of the haptic. A haptic still written in the old flat form with `pixel_interval` inside it is ignored with a warning, and that key falls back to its default.
 
 Each event takes four fields, each with its own default if omitted:
 

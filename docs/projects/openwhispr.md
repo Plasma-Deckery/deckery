@@ -3,7 +3,7 @@
 **Upstream:** [OpenWhispr/openwhispr](https://github.com/OpenWhispr/openwhispr)
 **Deckery fork:** not yet — used unmodified
 
-Hotkey-activated voice input via OpenAI Whisper. Hold a key, speak, release — the transcribed text is typed into the focused application. Supports both cloud (bring-your-own API key) and fully local Whisper models.
+Hotkey-activated voice input via OpenAI Whisper. Press a hotkey, speak, press it again (or hold it, in push-to-talk mode) — the transcribed text is typed into the focused application. Supports both cloud (bring-your-own API key) and fully local Whisper models.
 
 ## Why it's in Deckery
 
@@ -11,7 +11,7 @@ On a handheld without a physical keyboard, voice input is the most practical tex
 
 ## Setup
 
-OpenWhispr can be triggered by a makima binding. Map a button (e.g. the right trackpad click) to the OpenWhispr hotkey. The shipped `Voice Control.toml` does exactly that.
+OpenWhispr can be triggered by a makima binding that sends its hotkey. The shipped `Voice Control.toml` maps **L1 + R5** to Ctrl+PageDown; set the same hotkey in OpenWhispr. The module can be switched off in the tray or deleted.
 
 ## Noise suppression
 

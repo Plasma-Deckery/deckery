@@ -26,10 +26,10 @@ This page explains how makima-deckery differs and why both tools exist.
 | **Steam Deck back paddles** | Partial (via evdev) | Yes — BTN_GRIPL/R/L2/R2 natively |
 | **HUD integration** | No | Yes — deckery-hud |
 | **IPC socket** | No | Yes — `$XDG_RUNTIME_DIR/makima-control.sock` |
-| **Runs as root** | Yes | No — input group sufficient |
+| **Runs as root** | Yes | No — a udev rule (`uaccess`) gives the logged-in user access |
 | **Wayland-native** | Problematic (known bugs) | Yes |
 | **Language** | Python | Rust |
-| **Steam Deck / handheld specific** | No — generic | Yes — Steam Deck and HHD-supported handhelds |
+| **Steam Deck / handheld specific** | No — generic | Yes — Steam Deck; other devices need a base config of their own (none is shipped) |
 
 ---
 
@@ -42,7 +42,7 @@ Makima-deckery is one layer of a **Steam Deck-native desktop stack**. The remapp
 - The Steam Deck trackpads become standard system touchpads, available to libinput and gesture tools without Steam running
 - Gaming Mode activates automatically when a Steam game is detected, preventing Deckery and in-game input from colliding
 - The live HUD shows the full button map, active modifiers, and analog sensor values in real time
-- Haptic feedback gives physical response on trackpad touch, click, and mode changes
+- Haptic feedback gives physical response on trackpad clicks, movement and gestures, on bindings that ask for it, and when Gaming Mode switches
 - All of this runs without root, without Steam, and without X11
 
 Input Remapper cannot provide any of this because it has no access to the Steam Deck hidraw interface and no integration with the rest of the Deckery stack.
@@ -51,4 +51,4 @@ Input Remapper cannot provide any of this because it has no access to the Steam 
 
 ## Can they coexist?
 
-Yes, with care. Both tools grab evdev devices exclusively. If both are configured for the same device, only one will be active. In Bazzite, Input Remapper is disabled by default precisely to avoid conflicts with tools like makima-deckery and Steam Input. Do not run both simultaneously on the same device.
+Yes, with care. makima-deckery does not grab the Steam Deck controller exclusively (it reads it through hidraw, and `GRAB_DEVICE` defaults to false), so if Input Remapper is also set up for the same device, both act on every press and you get each input twice. In Bazzite, Input Remapper is disabled by default. Do not run both on the same device.

@@ -2,102 +2,75 @@
 
 **Repository:** [Plasma-Deckery/makima-deckery](https://github.com/Plasma-Deckery/makima-deckery) — crate at `deckery-controller/`
 
-Hardware abstraction library for the Steam Deck controller. Everything specific to the Steam Deck as a physical device lives here: evdev event streaming, suspend/resume handling, hidraw I/O for trackpad frames and haptics, Lizard Mode suppression, and the cooperative grab yield protocol. Higher-level concerns — input mapping, virtual devices, config routing — belong in the consuming binary.
+Hardware library for the Steam Deck controller. Everything specific to the Steam Deck as a physical device lives here: finding its hidraw node, reading the raw HID reports, turning them into button/axis events and trackpad frames, writing haptics and click-pressure settings, and keeping Lizard Mode suppressed. Higher-level concerns — input mapping, virtual devices, config routing — belong in the consuming binary.
 
-Consumers: `makima-deckery` (remapper), `deckery-auth` (PIN entry grabber).
+Consumers: `makima-deckery` (remapper) and `deckery-auth` (PIN entry, through its `deckery-input` crate).
 
 ---
 
 ## Why a separate crate
 
-Without this crate, `makima-deckery` and any future tool that needs raw controller access would each have to reimplement the same non-trivial pieces: transparent reconnect on suspend, the hidraw sysfs discovery walk, Lizard Mode heartbeat, and the D-Bus grab handoff. Extracting them into a library keeps the consuming code focused on what it actually does with the events.
+Any tool that needs raw controller access without Steam needs the same non-trivial pieces: the sysfs walk to the right hidraw node, the report layout, the Lizard Mode heartbeat, the haptic wire format. Keeping them in one library keeps the consuming code focused on what it does with the input.
+
+## Module layout
+
+| File | Contents |
+|---|---|
+| `lib.rs` | `SteamDeckController`, `ControllerSession`, `ControllerEvent`, hidraw discovery, the public API |
+| `hidraw.rs` | `PadFrame` reader and the single writer task that owns the fd |
+| `hid_report.rs` | Raw 64-byte report → `ControllerEvent::Input` events (buttons, sticks, triggers, pads) |
+| `haptic.rs` | `HapticPulse` / `HapticChain` / `HapticRequest` and the player task |
+| `lizard_mode.rs` | Lizard Mode suppression config and report builders |
+
+The crate is hidraw-only. The earlier evdev backend, its `EVIOCGRAB` handling and the D-Bus grab-yield protocol (`org.Deckery.Controller1`) were removed (makima-deckery issue #47).
 
 ---
 
-## Reconnect / transparent healing
-
-The Steam Deck's evdev fd freezes silently on suspend — no error, no event, just silence. On USB hotplug (cable unplug, hub power cycle) the fd returns an `I/O error`. In both cases, the library's internal `reconnecting_reader_task` handles recovery:
-
-1. **Suspend**: watches logind `PrepareForSleep(false)` D-Bus signal, proactively closes and reopens the evdev stream on resume.
-2. **Device error**: the I/O error exits the inner read loop; `reconnecting_reader_task` re-enters a retry loop (200 ms poll, 10 s timeout).
-3. **On timeout**: fires `device_error_notify` so the consuming binary (makima) can signal the tray.
-
-From the consumer's perspective the `event_rx` channel simply keeps producing events. A `ControllerEvent::Reconnected` appears after each recovery — the only required consumer action is to release any currently held virtual output keys to avoid stuck keys after resume.
-
-**Key implementation detail:** the old `EventStream` must be dropped *before* attempting to open a new one, because a live evdev fd holds `EVIOCGRAB`. Trying to re-grab while the old fd is still alive returns `EBUSY` and wastes the entire 10 s timeout. The library handles this correctly; it only matters if you call `try_open_event_stream` directly.
-
----
-
-## EVIOCGRAB — exclusive device access
-
-Setting `grab=true` at session start calls `EVIOCGRAB` on the evdev fd. This gives the calling process exclusive access to the event stream: no other process receives events from that `/dev/input/eventN` node while the grab is active.
-
-Makima uses `grab=true` to ensure gamepad events go only to the remapper and not to the application. `deckery-auth` uses `grab=true` during PIN entry so the controller is fully owned for the duration.
-
-**Limitation:** `EVIOCGRAB` covers only the evdev stream, not hidraw. The hidraw node (`/dev/hidrawN`) has no equivalent exclusive-lock mechanism — any process that can open it can read raw HID reports even during an evdev grab. Access control for hidraw must be enforced at the udev/filesystem level.
-
----
-
-## Cooperative grab yield protocol
-
-When `deckery-auth` needs to grab the controller, the currently running `makima` session must release its grab first. This is coordinated via D-Bus signals — no polling, no sleep timers:
-
-```
-Interface:  org.Deckery.Controller1
-Object:     /org/Deckery/Controller1
-Signals:    GrabPending(device_path: str)   ← "I want to grab"
-            GrabReleased(device_path: str)  ← "I'm done, grab is free"
-```
-
-**Requester** (`deckery-auth`, `grab=true`):
-1. Emits `GrabPending` before the first `EVIOCGRAB` attempt — not deferred to the first `EBUSY` — so `grab=false` sessions can flush held output keys regardless of whether a conflict exists.
-2. Retries `EVIOCGRAB` every 100 ms for up to 5 s.
-3. On success, returns a `GrabbedHandle` RAII guard. Dropping it emits `GrabReleased` on the already-open D-Bus connection — no reconnect latency.
-
-**Yieldable session** (`makima`, `grab=false+yieldable=true`):
-- Background listener watches `GrabPending` for its device path.
-- On receipt: sends `ControllerEvent::ReleaseAll` to the consumer (flush held virtual output keys).
-- The evdev stream pauses automatically while another process holds `EVIOCGRAB` and resumes on its own — no further action needed.
-
-**Full yield** (`grab=true+yieldable=true`):
-- As above, plus: releases `EVIOCGRAB` on `GrabPending`, waits for `GrabReleased`, emits a new `GrabPending` before re-grabbing (to notify `grab=false+yieldable` sessions once more), then re-grabs.
-
-The flag matrix:
-
-| `grab` | `yieldable` | Behaviour |
-|---|---|---|
-| `false` | `false` | No protocol involvement |
-| `false` | `true` | Flushes keys on `GrabPending`; no grab interaction |
-| `true` | `false` | Requester only; emits signals, never receives them |
-| `true` | `true` | Full handoff: releases and re-grabs on demand |
-
----
-
-## Lizard Mode suppression
-
-The Steam Deck controller ships in **Lizard Mode**: it emulates a mouse and keyboard by default so Steam's UI works without a dedicated driver. The library suppresses this by periodically sending HID feature report `0x87` to the hidraw fd. The heartbeat runs inside the hidraw writer task — no separate timer required in the consumer. Dropping `LizardModeHandle` stops the heartbeat and exits the writer cleanly.
-
-Lizard Mode can be updated live without restarting the session:
+## Starting a session
 
 ```rust
-session.lizard_mode.set(Some(LizardModeSuppression {
-    suppress_buttons: true,
-    suppress_mouse:   true,
-}));
+let controller = SteamDeckController::from_evdev(Path::new(&event_device)); // makima: path from discovery
+// or: SteamDeckController::find()  — scans evdev names, for standalone tools
+let session = controller.start(device_error_notify, lizard_cfg).await?;
+// session.event_rx        — ControllerEvent stream
+// session.pad_rx          — PadFrame stream (trackpads)
+// session.haptic_tx       — send HapticRequest { pad, chain }
+// session.lizard_mode     — set(Some(cfg)) / set(None), live
+// session.click_pressure  — set(Some(ClickPressureConfig { left, right }))
 ```
 
----
+`start()` returns `NotFound` if no hidraw sibling exists for the evdev node. Keep `lizard_mode` alive for the whole session: dropping it stops the writer.
 
 ## hidraw discovery
 
-The Steam Deck exposes three hidraw nodes per USB interface. Only one of them is the raw controller channel (the other two back the emulated keyboard and mouse). The library identifies it via sysfs: the raw controller node is the one whose sysfs path has no `input/` subdirectory.
+The Steam Deck exposes several hidraw nodes. Only one is the raw controller channel; the others back the emulated keyboard and mouse and have an `input/` subdirectory in sysfs. `find_controller_hidraw_for_evdev` walks from the evdev node up to the USB device, collects the hidraw nodes under that device without `input/`, and takes the first by name. Comparing at the USB-device level, not the interface, also covers QEMU passthrough, where each HID interface is its own USB interface.
 
-If discovery fails — non-Steam Deck hardware, containers without `/sys` — `pad_rx`, `haptic_tx`, and `click_pressure` are all `None`. The library degrades gracefully; evdev events still flow.
+## Reader
+
+The reader parses every 64-byte report into a `PadFrame` (both pads' position, touch and click from the same read) and sends it only when it changed. It also synthesises `ControllerEvent::Input` events for every button, stick, trigger and pad axis that changed — the events the hid-steam evdev device would have produced. That is needed because, on newer kernels, hid-steam removes its evdev gamepad node while a process has the hidraw node open.
+
+On a read error the reader exits and fires `device_error_notify`. makima uses that to rebuild the device session in-process (also after resume); the virtual uinput devices survive the rebuild.
+
+## Writer
+
+All outbound feature reports go through one task and one fd, so haptics and settings never race:
+
+- **Haptics** — report `0x8F` per pulse. The player task evaluates a chain step by step, sleeping `pause_ms` between steps, so callers never wait. On the wire, left and right are swapped relative to the hid-steam constant names (measured on hardware).
+- **Lizard Mode heartbeat** — every 4 s. `buttons` sends `0x81` (clear digital mappings), `mouse` sends `0x87` setting the trackpads to `TRACKPAD_NONE` (both pads and absolute mouse off at the start, then SDL's minimal watchdog report on each tick). When the heartbeat stops (makima exits), the firmware turns Lizard Mode back on after about 8 s. See [Lizard Mode](../reference/lizard-mode.md).
+- **Click pressure** — `0x87` settings 52/53, sent when `ClickPressureHandle::set` is called; the firmware keeps the value until a USB reset.
+
+## `ControllerEvent`
+
+| Variant | Meaning |
+|---|---|
+| `Input(InputEvent)` | A synthesised button/axis event |
+| `Reconnected` | Kept in the API for consumers; the hidraw backend does not send it |
+| `ReleaseAll` | Kept in the API for consumers; nothing sends it since the grab-yield protocol was removed |
 
 ---
 
 ## Related
 
-- [API reference and protocol details](https://github.com/Plasma-Deckery/makima-deckery/blob/main/deckery-controller/README.md) — full Rust API, testing strategy, known limitations
 - [makima-deckery](makima-deckery/index.md) — primary consumer
-- [Trackpad architecture](makima-deckery/trackpad.md) — how hidraw PadFrames become uinput MT events
+- [Trackpad architecture](../reference/trackpad-architecture.md) — how hidraw `PadFrame`s become uinput MT events
+- [Haptic feedback](../reference/haptic-feedback.md)

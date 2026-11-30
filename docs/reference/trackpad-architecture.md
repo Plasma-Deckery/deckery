@@ -6,7 +6,7 @@ Internal implementation notes for makima-deckery's trackpad emulation (released 
 
 The kernel driver (`hid-steam`) exposes trackpad position on evdev as `ABS_HAT0X/Y` (left) / `ABS_HAT1X/Y` (right), with clicks on `BTN_THUMB`/`BTN_THUMB2`. Earlier versions of this feature read position from evdev. That turned out to be the wrong source: evdev and hidraw are two different HID interfaces of the same physical device, read via two independent kernel/userspace paths, and they can arrive out of order relative to each other — combining "position from evdev" with "touch from hidraw" caused large cursor jumps on reposition.
 
-Makima instead parses the raw 64-byte hidraw report directly (`pad_hidraw.rs`) and reads position, touch state, *and* click for both pads out of that single read. Because all of it comes from one `read()`, it's atomic by construction — there is no ordering bug possible, and no evdev fallback: if no hidraw sibling device is found for a controller, trackpad position/touch is simply unavailable (state.json will show pads as untouched, and MT-trackpad mode gets no input).
+Makima instead parses the raw 64-byte hidraw report directly (`deckery-controller/src/hidraw.rs`) and reads position, touch state, *and* click for both pads out of that single read. Because all of it comes from one `read()`, it's atomic by construction — there is no ordering bug possible, and no evdev fallback: if no hidraw sibling device is found for a controller, trackpad position/touch is simply unavailable (state.json will show pads as untouched, and MT-trackpad mode gets no input).
 
 ## Data flow
 
@@ -14,27 +14,30 @@ Makima instead parses the raw 64-byte hidraw report directly (`pad_hidraw.rs`) a
 hidraw report (64 bytes, both pads atomically)
         │
         ▼
-pad_hidraw.rs ◄──────────────── HapticCommand (feature report 0x8F back to device)
+deckery-controller/src/hidraw.rs ◄──────── HapticRequest (feature report 0x8F back to device)
         │  PadFrame{lx,ly,ltouch,lclick,rx,ry,rtouch,rclick}
         ▼
 trackpad_router.rs                                    always ──► PadState ──► state.json
         │  Core routing + gesture-session state machine (pad-order-independent)
         │
-        ├─ left touching, no gesture session  ──► SinglePadFrame  ──► mt_trackpad::run_single  ──► "Deckery Left Trackpad"
-        ├─ right touching, no gesture session  ──► SinglePadFrame  ──► mt_trackpad::run_single  ──► "Deckery Right Trackpad"
-        └─ both touching (gesture session)     ──► CombinedPadFrame ──► gesture_pad::run        ──► "Deckery Combined Trackpad"
+        ├─ left pad, no gesture session   ──► SinglePadFrame ──► mt_trackpad / trackball ──► "Deckery Left Trackpad" / pointer
+        ├─ right pad, no gesture session  ──► SinglePadFrame ──► mt_trackpad / trackball ──► "Deckery Right Trackpad" / pointer
+        └─ both touching (gesture session) ──► GestureEvent::Start/Move/End ──► gesture_pad::run ──► "Deckery Combined Trackpad"
 ```
+
+A trackball pad writes relative motion to the shared `Makima Virtual Pointer` instead of a per-pad MT device.
 
 Three layers, each independently testable and swappable:
 
 ```
-pad_hidraw.rs        Raw producer. Parses hidraw reports into PadFrame per pad
-                      and exposes a HapticCommand sink for feature-report
+deckery-controller    Raw producer (hidraw.rs, hid_report.rs, haptic.rs).
+                      Parses hidraw reports into PadFrames and button/axis
+                      events, and takes HapticRequests for feature-report
                       writes back to the device. No knowledge of modes,
                       gestures, or haptic policy — pure HID wire-format
                       decode/encode.
 
-trackpad_router.rs    Core routing. Owned by EventReader, not by any handler.
+trackpad_router.rs    Core routing. Owned by the device session, not by any handler.
                       Always mirrors raw position/touch/click into state.json
                       regardless of mode, tracks combined two-finger gesture-
                       session entry/exit, and routes each frame to whichever
@@ -42,16 +45,16 @@ trackpad_router.rs    Core routing. Owned by EventReader, not by any handler.
 
 handler modules       Interpreters downstream of the router. Each turns one
 (mt_trackpad.rs,      channel's frame stream into virtual device events plus
-gesture_pad.rs, ...)  its own haptic policy. Selected per pad via `mode` in
-                      the config; a handler owns everything about "what this
+trackball.rs,         its own haptic policy. Selected per pad via `mode` in
+gesture_pad.rs)       the config; a handler owns everything about "what this
                       mode feels like" and self-parses its own config shape.
 ```
 
-This split exists so a new interpretation of the same raw pad data — a trackball-style relative-mouse mode, a radial/zone mode, different haptic timing — is a new handler module consuming the same `SinglePadFrame`/`CombinedPadFrame` stream, without touching the raw parser or the router.
+This split exists so a new interpretation of the same raw pad data — the trackball mode was the first, a radial/zone mode or different haptic timing could follow — is a new handler module consuming the same `SinglePadFrame`/`CombinedPadFrame` stream, without touching the raw parser or the router.
 
-## Layer 1 — `pad_hidraw.rs`: raw producer
+## Layer 1 — `deckery-controller`: raw producer
 
-Reads the controller's raw hidraw interface (the `.0005` sibling of the evdev gamepad node — found via sysfs, see `find_hidraw_for_evdev`) and, on every report, emits a `PadFrame`:
+Reads the controller's raw hidraw interface (the hidraw node under the same USB device as the evdev gamepad node that has no `input/` subdirectory — found via sysfs, see `find_controller_hidraw_for_evdev`) and, on every report that changed, emits a `PadFrame`:
 
 ```rust
 pub struct PadFrame {
@@ -62,22 +65,26 @@ pub struct PadFrame {
 
 Byte offsets were determined empirically by recording evdev and hidraw simultaneously against a shared monotonic clock. Position lives at fixed `i16` offsets in the report; touch and click for both pads are separate bits within the same status byte (`byte[10]`) — confirmed against the upstream `hid-steam` kernel driver's own bit layout.
 
-This layer also owns the write side: haptic pulses ("click ticks", gesture feedback) are sent back to the device as HID feature reports (`HIDIOCSFEATURE`, report ID `0x8F`) via a `HapticCommand` channel. `HapticPad::{Left, Right, Both}` selects which actuator fires — its wire encoding was fixed empirically against real hardware (not read from kernel source alone, which described the opposite mapping).
+This layer also owns the write side: haptic pulses ("click ticks", gesture feedback) are sent back to the device as HID feature reports (`HIDIOCSFEATURE`, report ID `0x8F`). Callers send a `HapticRequest { pad, chain }`; the crate's player task evaluates the chain and hands single pulses to the writer. `HapticPad::{Left, Right, Both}` selects which actuator fires — its wire encoding was fixed empirically against real hardware (not read from kernel source alone, which described the opposite mapping).
 
 Trackpad position/touch/click data and the Lizard Mode suppression heartbeat share this same raw hidraw file descriptor.
 
 ## Layer 2 — `trackpad_router.rs`: Core routing
 
-Not spawned as its own task — called from `EventReader::run` inside the same `tokio::join!` as everything else, so it can borrow shared state (`PadState`, gesture-session flag) for its whole lifetime.
+Not spawned as its own task — run by `TrackpadSession::run` (`device_session.rs`) inside the same `tokio::join!` as the pad handlers, so it can borrow shared state (`PadState`, gesture-session flag) for its whole lifetime.
 
 Two responsibilities, always active regardless of config:
 
 1. **State export.** Every frame updates `PadState` (position, hardware touch, pressed) for both pads unconditionally — `state.json` reflects raw hardware truth even when a pad's `mode = "disabled"`, so the HUD can visualize trackpad input with no handler attached.
-2. **Gesture-session tracking.** A pure, pad-order-independent state machine (`decide_gesture_transition`) decides whether a combined two-finger gesture session is active: it starts the instant *both* pads are simultaneously touching, and ends the instant *either* lifts — regardless of which pad touched down or lifted first. On exit, whichever pad is still touching gets a synthetic touch-down resume on its own individual channel, so a two-finger gesture that becomes one finger seamlessly continues as single-pad input instead of just stopping.
+2. **Gesture-session tracking.** A pure, pad-order-independent state machine (`decide_gesture_transition`) decides whether a combined two-finger gesture session is active: it starts the instant *both* pads are simultaneously touching, and ends the instant *either* lifts — regardless of which pad touched down or lifted first. On entry, each individual channel gets a synthetic lift (marked as an interruption, so a trackball stops instead of flinging). On exit, a pad that is still touching is kept off its individual channel until it lifts or moves more than 4000 raw units: a touch-down on the single-pad device would make KWin cancel the kinetic scroll the gesture just started.
+
+While Gaming Mode is on, the router forwards nothing: on the switch it sends an interrupting lift to both pad handlers and `GestureEvent::End` to the gesture handler, then only keeps `PadState` up to date.
 
 Beyond that, the router's only job is dispatch: forward each frame to whichever of `left_tx` / `right_tx` / `combined_tx` channels are `Some` (i.e. have a handler attached for that mode). A `None` channel is a disabled channel — the router skips sending into it entirely rather than blocking on a channel nobody is reading, so a pad set to `"disabled"` can never stall routing for the other pad.
 
-`state.json` writes are rate-limited to ~60 Hz for analog movement, but bypass the limit entirely for digital transitions (touch lift/down, gesture enter/exit) so those are never delayed.
+`state.json` writes are rate-limited to ~60 Hz (16 ms) for analog movement, but bypass the limit entirely for digital transitions (touch lift/down, gesture enter/exit) so those are never delayed.
+
+During a gesture session the export reports `mode: "gestures"` and `touching: false` for both pads, and `trackpads.gesture.touching: true`, so the HUD draws the gesture and not two single touches (`event_loop/state.rs`).
 
 ## Layer 3 — handler modules
 
@@ -97,9 +104,9 @@ The combined gesture channel (`[trackpad.gestures]`, enabled via `combined_gestu
 Config for a trackpad side is split between Core (`config.rs`) and the handler that `mode` selects, and each side only ever knows its own half:
 
 - **Core owns `mode`** (which handler gets spawned), **`click_pressure`** (a HID feature-report threshold that lives on the physical sensor itself — independent of whichever handler is active, since two handlers could never sensibly want different firmware thresholds at the same time), **`kde`** (the `[trackpad.*.kde]` sub-table, consumed by `kde_input_defaults` before any device is created — see [KDE/libinput defaults](#kdelibinput-defaults) below), and router-level settings like `combined_gesture_device`.
-- **Everything else** in a `[trackpad.left]` / `[trackpad.right]` / `[trackpad.gestures]` table is handler-specific (haptics policy, movement algorithm, gesture semantics) and is handed to the handler as a raw, unparsed `toml::Value` — Core never learns or validates the shape. Each handler module defines its own `#[derive(Deserialize)]` struct and parses itself, falling back to defaults (with a logged warning) on any shape mismatch, so a typo in a handler-owned field can never crash makima or block input on the pad.
+- **Everything else** in a `[trackpad.left]` / `[trackpad.right]` / `[trackpad.gestures]` table is handler-specific (haptics policy, movement algorithm, gesture semantics) and is handed to the handler as a raw, unparsed `toml::Value` — Core never learns or validates the shape. Each handler module parses its own table key by key, falling back to that key's default (with a logged warning) on a bad value, so a typo in a handler-owned field can never crash makima or block input on the pad. The trackball handler also warns about every key it does not read.
 
-This is why `mt_trackpad::MtTrackpadConfig` and `gesture_pad::GesturePadConfig` exist as self-contained structs living in their own handler files instead of centralized in `config.rs`.
+This is why `mt_trackpad::MtTrackpadConfig`, `trackball::TrackballConfig` and `gesture_pad::GesturePadConfig` exist as self-contained structs living in their own handler files instead of centralized in `config.rs`.
 
 ## The combined gesture channel — `gesture_pad.rs`
 
@@ -109,16 +116,17 @@ A click during a two-finger gesture has no established touchpad semantics (unlik
 
 What *is* meaningful for a gesture is its lifecycle — start, ongoing movement, end — so `GestureHapticConfig` is keyed on that instead (`on_gesture_start`/`on_gesture_move`/`on_gesture_end`).
 
-`gesture_pad::run` currently only sees a flat stream of `CombinedPadFrame`s, not session-transition events — recognising "session just started/ended" needs a signal from `trackpad_router`'s gesture-session tracking that isn't plumbed through to the handler yet. The config shape is settled and parses today; wiring the actual pulses is a follow-up.
+The router tags each frame it sends with the session lifecycle — `GestureEvent::Start` on the first frame of a session, `Move` after that, `End` when either pad lifts (or Gaming Mode takes over) — and `gesture_pad::run` plays `on_gesture_start`, `on_gesture_move` (gated by `pixel_interval`, default 3000 raw units summed over both fingers) and `on_gesture_end` from those. All three are silent unless configured.
 
 ## Haptic feedback mechanism
 
-Both `mt_trackpad` (individual pads) and `gesture_pad` (combined channel) share the same underlying pulse mechanism (`mt_trackpad::pulse`) and wire format (`pad_hidraw::HapticCommand` → HID feature report `0x8F`), but each owns its *own* policy for when to fire:
+`mt_trackpad`, `trackball` (individual pads) and `gesture_pad` (combined channel) share the same mechanism — each decides an `OutputAction::Haptic { pad, chain }` (`mt_trackpad::chain`), the haptics port hands it to the controller without waiting (and drops it if the queue is full), and the controller writes HID feature report `0x8F` — but each owns its *own* policy for when to fire:
 
 - **`mt_trackpad`**: fires two independent pulses per pad — `on_press` on the press edge and `on_release` on the release edge of a physical click. A click is really two separately feelable edges, not one event, so each gets its own configurable pulse. Both default to the same tuned three-pulse burst (8ms on / 8ms off, `duration_us=8000, interval_us=8000, count=3, gain_db=0`) if unset — validated on real Steam Deck hardware against the Lizard Mode click buzz as a reference feel. `gain_db` is deliberately left at `0` by default: on-hardware A/B testing showed no perceptible effect from raising it, so it isn't a real lever the way the timing fields are (tracked in [makima-deckery#20](https://github.com/Plasma-Deckery/makima-deckery/issues/20)).
-- **`gesture_pad`**: fires on gesture lifecycle events (start/move/end) instead of click — not wired up yet, see above.
+- **`trackball`**: the same click edges, plus `on_movement` (drag) and `on_roll` (rolling ball) ticks on one `grid` raster.
+- **`gesture_pad`**: fires on gesture lifecycle events (start/move/end) instead of click, see above.
 
-Haptic parameters (`duration_us`, `interval_us`, `count`, `gain_db`) are identical across both — same `HapticPulse` struct — only the trigger condition differs per handler.
+Haptic values take the same form everywhere — a single pulse (`duration_us`, `interval_us`, `count`, `gain_db`) or a list of steps with `pause_ms` — only the trigger condition differs per handler.
 
 ## Virtual device geometry
 
@@ -126,7 +134,7 @@ Position is Y-corrected to libinput convention (hardware reports up as negative;
 
 ## Lizard Mode
 
-Full Steam independence requires suppressing the `hid-steam` kernel driver's built-in mouse/scroll fallback ("Lizard Mode"), which otherwise emits mouse/scroll events directly from the trackpads, bypassing makima entirely. Controlled via `SUPPRESS_LIZARD_MODE` — see [Lizard Mode](lizard-mode.md) for the user-facing setting. Implementation-wise it shares the same raw hidraw file descriptor that `pad_hidraw.rs` uses for trackpad data: a heartbeat sends suppression feature reports every 4 s, and if makima crashes or exits, the fd closes and Lizard Mode re-activates automatically within ~8 s.
+Full Steam independence requires suppressing the `hid-steam` kernel driver's built-in mouse/scroll fallback ("Lizard Mode"), which otherwise emits mouse/scroll events directly from the trackpads, bypassing makima entirely. Controlled via `SUPPRESS_LIZARD_MODE` (default `"buttons,mouse"`) — see [Lizard Mode](lizard-mode.md) for the user-facing setting. Implementation-wise the heartbeat goes through the same hidraw writer in `deckery-controller` that sends the haptics: suppression feature reports every 4 s, and if makima crashes or exits, the heartbeat stops and Lizard Mode re-activates automatically within ~8 s.
 
 ## KDE/libinput defaults
 

@@ -10,7 +10,7 @@ A live overlay showing what every button does right now. Controls should be disc
 
 <video src="https://github.com/user-attachments/assets/728cf2dc-443e-446e-8714-4931174684ad" controls autoplay loop muted></video>
 
-The HUD reads makima's state snapshot and renders the current button map as a GTK4 Layer Shell overlay. It communicates back to makima via the control socket to pause remapping while the overlay is open, so button presses show up in the preview rather than firing real actions.
+The HUD reads makima's state snapshot and renders the current button map as a GTK4 Layer Shell overlay. It communicates back to makima via the control socket to pause remapping while the overlay is open, so button presses show up in the preview rather than firing real actions. Since 2.0 the default is the split design with selectable themes; the classic two-silhouette design (shown in the video) is still available. An always-on OSD shows held keys and action toasts. See [Deckery HUD](deckery-hud.md).
 
 ---
 
@@ -18,16 +18,16 @@ The HUD reads makima's state snapshot and renders the current button map as a GT
 
 The input remapper. Two goals:
 
-1. **Steam independence** — read raw evdev events directly, apply the config, emit keyboard/mouse events without Steam in the loop. No need to run Steam in the background to use the desktop efficiently.
+1. **Steam independence** — read the controller's raw HID reports (hidraw) directly, apply the config, emit keyboard/mouse events without Steam in the loop. No need to run Steam in the background to use the desktop efficiently.
 2. **Richer control** — context-aware button layouts, per-app configs, touch and scroll gestures, and automations that go beyond what Steam Input allows.
 
-On every input event, makima writes a fully-resolved state snapshot to `$XDG_RUNTIME_DIR/makima-state.json` for the HUD. The trackpads are exposed as standard uinput MT devices for libinput and gesture tools, and combined into a third virtual multi-touch device for two-finger gesture recognition.
+On every input event, makima writes a fully-resolved state snapshot to `$XDG_RUNTIME_DIR/makima-state.json` for the HUD. The trackpads are exposed as standard uinput MT devices for libinput and gesture tools; with the shipped config (`combined_gesture_device = true`) they are also combined into a third virtual multi-touch device for two-finger gestures.
 
 ---
 
 ### [deckery-controller](deckery-controller.md)
 
-Hardware abstraction library for the Steam Deck controller. Handles everything device-specific: transparent suspend/resume reconnect, exclusive evdev grab (`EVIOCGRAB`), the cooperative D-Bus yield protocol that lets `deckery-auth` temporarily take over the controller for PIN entry, hidraw discovery, Lizard Mode suppression heartbeat, and haptic feedback encoding.
+Hardware abstraction library for the Steam Deck controller, part of the makima-deckery repo. Handles everything device-specific: hidraw discovery and I/O, decoding raw HID reports into input events, the Lizard Mode suppression heartbeat, click-pressure thresholds, and haptic feedback encoding. Controller I/O is hidraw-only; resuming after suspend is handled by makima itself.
 
 ---
 
@@ -37,17 +37,18 @@ The control panel for the entire Deckery stack, living in the KDE system tray. N
 
 ![Deckery tray menu](../assets/tray-cropped.png)
 
-The tray icon changes colour to reflect the current system state at a glance — green when everything runs, orange when makima is paused or a service is down, red on failure, and a cyan badge when an update is available.
+The tray icon reflects the current system state at a glance: the normal dark icon when everything runs, orange when makima is paused or a service is down, red on failure, a gamepad icon in Gaming Mode, and a cyan badge when an update is available.
 
 The menu provides:
 
 - **Live service status** — colour-coded dot and state label for each service
 - **Pause / Resume / Restart / Stop** controls for makima — context-sensitive, only the relevant action is shown
 - **Restart HUD** and **Onscreen Display toggle**
-- **Open config folder** — direct access to `~/.config/deckery/`
-- **One-click updates** — checks GitHub on startup and hourly, installs by running `get.sh` in a terminal window
+- **Steam Input** status, with a one-click fix when Steam Input is still active on the desktop
+- **Controller Bindings** — toggle modules and app configs, and open your config folder or the shipped configs
+- **Update notifications** — checked shortly after login and hourly. On a packaged install they follow your Deckery COPR channel and **Update now** runs the system update; on a source install the tray runs `get.sh`. See [Updates](../reference/updates.md).
 
-The tray also owns the systemd service hierarchy: `makima.service` and `deckery-hud.service` are both declared `PartOf=deckery-tray.service`, so starting the tray starts everything and stopping it stops everything cleanly.
+The tray also owns the systemd service hierarchy: `makima.service` and `deckery-hud.service` are both `BindsTo=deckery-tray.service` and `WantedBy=deckery-tray.service`, so starting the tray starts everything and stopping it stops everything cleanly. The package enables the tray for every user with the graphical session; no manual `systemctl --user enable` is needed.
 
 ---
 
