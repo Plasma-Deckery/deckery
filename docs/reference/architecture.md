@@ -31,7 +31,7 @@ Steam Deck: /dev/hidraw* (deckery-controller)   other devices: /dev/input/event*
                                           ◄── deckery-hud (pause, analog export)
 ```
 
-There is no request/response anywhere in this picture, and that is deliberate. The tray sends a command and then reads the result out of `state.json` like any other observer. One writer, one truth — which is what keeps a reload and a restart from ever disagreeing about which configs are active, and why an operation like "switch a whole exclusive group off" is resolved inside makima rather than assembled from several tray commands.
+There is no request/response in this picture, and that is deliberate. The one exception is the [override session](ipc.md#override-session), whose commands are answered, because the onboarding tour has to know whether a step was accepted. The tray sends a command and then reads the result out of `state.json` like any other observer. One writer, one truth — which is what keeps a reload and a restart from ever disagreeing about which configs are active, and why an operation like "switch a whole exclusive group off" is resolved inside makima rather than assembled from several tray commands.
 
 ## Config flow
 
@@ -64,10 +64,11 @@ See [Configuration](../configuration.md) for the layering rules and [Config Regi
 | Config | `config.rs` (parse + merge), `config_registry.rs` (discovery, layering, activation), `preferences.rs`, `resolver.rs` (which binding a press resolves to), `settings.rs` (`[settings]` values and their defaults) |
 | Session | `session.rs` — what desktop session this is and what is focused; `desktop_detect.rs` — which desktop is running (`XDG_CURRENT_DESKTOP`, first supported entry of a list, else the running `kwin_wayland` / `Hyprland` / `sway` / `niri` process). Neither depends on anything else in the crate |
 | Devices | `udev_monitor.rs` (watches udev, reinit on error or resume), `resume_watcher.rs` (logind `PrepareForSleep`), `device_tasks.rs` (starts and restarts a device's tasks), `virtual_devices.rs` |
-| Input | `event_loop/` — one device's reader: `read_event.rs` (raw events in), `convert_event.rs` (what an event means), `sticks.rs` (cursor/scroll loops), `ipc.rs` (control socket), `state.rs` (what the overlay reads); `decode.rs` (raw Steam Deck event → logical event, pure) |
+| Input | `event_loop/` — one device's reader: `read_event.rs` (raw events in), `convert_event.rs` (what an event means), `sticks.rs` (cursor/scroll loops), `ipc.rs` (the command grammar, and what a pause does to the reader), `override_hooks.rs` (the reader's part in an override session), `state.rs` (what the overlay reads); `decode.rs` (raw Steam Deck event → logical event, pure) |
+| Control socket | `control_socket.rs` (carries out every command, names the sender in the journal), `process_switches.rs` and `analog_export.rs` (pause, Gaming Mode requests, analog export — process-wide), `override_session/` (the onboarding tour's layer over the configs) |
 | Decisions | `machine.rs` (pure decisions: emit, pause, Gaming Mode, haptics), `ledger.rs` (every pressed output key; the only source of key-ups) |
 | Output | `output/` — `action.rs` (effects as data), `outputs.rs` (the ports: uinput devices, state, commands, internal, haptics, plus a tap for logs and tests); `subprocess.rs` (runs command bindings) |
-| Trackpads | `device_session.rs` (pad setup), `trackpad.rs`, `trackpad_router.rs`, `mt_trackpad.rs`, `gesture_pad.rs`, `trackball.rs`, `scroll_pad.rs` (placeholder), `kde_input_defaults.rs` |
+| Trackpads | `device_session.rs` (pad setup), `trackpad.rs`, `trackpad_router.rs`, `mt_trackpad.rs`, `gesture_pad.rs`, `trackball.rs`, `scroll_pad.rs` (placeholder), `pad_keys.rs` (the keys some pad mode reads), `kde_input_defaults.rs` |
 | Gaming Mode | `game_focus.rs` (which game is focused, with the focus delay), `steam_detector.rs`, `auto_mute.rs` + `auto_mute/` (PipeWire) |
 | Compositor | `compositor/` — one adapter per desktop: `kde.rs` (KWin script), `hyprland.rs` (IPC sockets under `$XDG_RUNTIME_DIR/hypr/<signature>/`, `/tmp/hypr/` for older Hyprland), `fallback.rs` (sway, niri: polling). See [Plain modules](../configuration.md#plain-modules) for how the detected desktop gates `requires_compositor` |
 | State out | `state_export.rs` (build the snapshot), `state_writer.rs` (write it, skipping unchanged content) |

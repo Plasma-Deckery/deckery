@@ -93,7 +93,7 @@ cheaper than a rewrite.
 - **Testable end to end.** Pure logic has unit tests next to it
   (`*_tests.rs`, `tray/tests/`, the HUD's `tests/`). On top of that, makima's
   `src/event_loop/tests/` drives the production reader with its real read
-  loop, IPC loop and config loading, with a `Tap` as the only output, and
+  loop, control-socket commands and config loading, with a `Tap` as the only output, and
   [`testing/acceptance.py`](testing/acceptance.py) checks a running install
   over the real socket and files.
 - **Behaviour lives in layered TOML, not in code.** Shipped modules < base
@@ -183,7 +183,8 @@ Ideas without code are welcome too: open a thread in
 
 How the pieces talk: makima writes `$XDG_RUNTIME_DIR/makima-state.json`
 (read by HUD and tray) and listens on `$XDG_RUNTIME_DIR/makima-control.sock`
-(written by the tray). No request/response, one writer.
+(written by the tray and the HUD). One writer; only the override session's
+commands are answered.
 → [Architecture](docs/reference/architecture.md), [IPC](docs/reference/ipc.md),
 [State JSON](docs/reference/state-json.md).
 
