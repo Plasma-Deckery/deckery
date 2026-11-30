@@ -14,6 +14,8 @@ trigger = { key = "BTN_BASE", ms = 400 }
 
 In pause/preview mode the double-click is still detected and writes `last_action` so the HUD preview can show the action — but Gaming Mode is not actually toggled and haptics do not fire.
 
+While an [override session](ipc.md#override-session) is open (the onboarding tour), the trigger is off: its button is an ordinary button, and whatever the session binds it to applies. Opening a session ends Gaming Mode, and Gaming Mode stays refused until the session ends, for `gaming_mode enable` and Steam game detection alike. A double-click on QAM is the session's emergency exit instead, within the same `ms` window.
+
 ## Auto-detection
 
 ```toml
@@ -103,6 +105,6 @@ Gaming Mode state is reflected in `$XDG_RUNTIME_DIR/makima-state.json`:
 }
 ```
 
-`gaming_mode_trigger` is `null` when `trigger = { key = "disabled" }`.
+`gaming_mode_trigger` is `null` when `trigger = { key = "disabled" }`, and while an override session is open (`context.override_active` is `true`).
 
 See [State JSON](state-json.md) for the full schema.
