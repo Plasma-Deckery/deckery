@@ -37,7 +37,7 @@ mode = "disabled"          # default — left trackpad stays off
 |---|---|---|
 | `mode` | `"disabled"` | See [Trackpad modes](#trackpad-modes) below. |
 | `click_pressure` | firmware default | Physical click threshold, as a raw firmware value. Optional. |
-| `click` | `true` | `false` switches the pad's physical click off: a press sends no `BTN_LEFT` and plays no `on_press`/`on_release` haptic, while touch and movement go on as before. A haptic that confirms a click nothing receives would be misleading, so it goes with it. It is an output switch in makima, not the firmware threshold — `click_pressure` is left alone — so it can be turned off and on again freely. Same in `trackball` mode. |
+| `click` | `true` | `false` switches the pad's physical click off: a press sends no `BTN_LEFT` and plays no `on_press`/`on_release` haptic, while touch and movement go on as before. A haptic that confirms a click nothing receives would be misleading, so it goes with it. It is an output switch in makima, not the firmware threshold — `click_pressure` is left alone — so it can be turned off and on again freely. Same in `trackball` mode. A value that is not `true` or `false` logs a warning and the click stays on. |
 | `pixel_interval` | `12000` | Raw units of finger travel (≈7 mm, about five ticks across the pad) per `haptic.on_movement` tick. `grid` is the trackball's spacing and is not read in this mode. Before makima-deckery 2.0.0~beta1-12 the default was `3000`. |
 | `kde.pointer_acceleration` | `0.2` | Cursor speed multiplier within the chosen profile. Range −1.0 (slowest) to +1.0 (fastest). |
 | `kde.pointer_acceleration_profile` | `"flat"` | `"flat"` for 1:1 movement (recommended — consistent and predictable on a small pad surface); `"adaptive"` for the libinput default (slows slow movements, amplifies fast ones). |
@@ -53,6 +53,8 @@ Every haptic value takes the same form as a binding's [`haptic =`](bindings.md#h
 on_press   = { duration_us = 8000, count = 3 }
 on_release = [{ duration_us = 8000, count = 1, pause_ms = 40 }, { duration_us = 4000, count = 1 }]
 ```
+
+A pad section may hold the keys of more than one mode. A key another pad mode reads is inactive, not unknown: switch `mode` and leave the other mode's keys in the table, and they wait there until you switch back, without a warning. That goes for `pixel_interval` on a trackball pad and for `sensitivity` or `haptic.on_roll` on an `mt-trackpad` pad. A key no mode reads is reported in the journal — by the trackball in its section and its `haptic` table, by `mt-trackpad` in the `haptic` table only.
 
 What decides *when* a movement tick fires (`pixel_interval`) is a key of the pad section, never of the haptic. A haptic still written in the old flat form with `pixel_interval` inside it is ignored with a warning, and that key falls back to its default.
 
@@ -88,7 +90,7 @@ scroll_factor  = 0.5     # scrolls at half speed (raw pad range ±32767 makes th
 
 The `[trackpad.gestures.kde]` block is optional — the values above are the defaults that apply even if the block is absent.
 
-A physical click on either pad during a gesture is passed on as `BTN_LEFT` of the gesture device. `click = false` in `[trackpad.gestures]` switches that off; pinch, scroll and pan are the two fingers and carry on unchanged. Default `true`.
+A physical click on either pad during a gesture is passed on as `BTN_LEFT` of the gesture device. `click = false` in `[trackpad.gestures]` switches that off; pinch, scroll and pan are the two fingers and carry on unchanged. Default `true`; a value that is not `true` or `false` logs a warning and the click stays on.
 
 ### Haptic feedback
 
@@ -175,7 +177,7 @@ These are tested values; the shipped `Steam Deck Trackpads.toml` carries the sam
 | `click_pressure` | raw u16 | firmware default | Physical click threshold, as in `mt-trackpad`. |
 | `click` | bool | `true` | `false`: the click sends no `BTN_LEFT` and plays no click haptic, as in `mt-trackpad`. Rolling and dragging stay. |
 
-Velocities are measured in raw pad units, not pixels, so whether a flick flings does not change with `sensitivity`. Every key is optional and parsed on its own: an invalid value or an unknown key logs a warning, and that key falls back to its default while the others stay as written. A key another pad mode reads is not unknown: switch `mode` and leave the other mode's keys in the table, and they are simply inactive until you switch back.
+Velocities are measured in raw pad units, not pixels, so whether a flick flings does not change with `sensitivity`. Every key is optional and parsed on its own: an invalid value or an unknown key logs a warning, and that key falls back to its default while the others stay as written. A key only `mt-trackpad` reads is inactive here rather than unknown (see [Virtual Trackpads](#virtual-trackpads)).
 
 ### The grid
 
