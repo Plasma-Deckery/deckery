@@ -20,7 +20,36 @@ Makima-deckery exposes a Unix socket at `$XDG_RUNTIME_DIR/makima-control.sock` f
 | `analog-state-export off` | Stop writing analog values (default — reduces write frequency) |
 | `override begin` / `set <path> <json>` / `clear` / `end` | The override session — see [below](#override-session). The only commands that are answered |
 
-Changes to configs are persisted in `~/.config/deckery/preferences.toml`. The analog export flag is not persisted, but it belongs to the device session, so it survives a config reload or any other rebuild of the device's tasks; it starts off when makima starts.
+Changes to configs are persisted in `~/.config/deckery/preferences.toml`. The pause and the analog export are not: both belong to the makima process, and start off when makima starts.
+
+## How a command is carried out
+
+The control socket carries every command out itself, on state that belongs to the process. A rebuild of the device's tasks (a config reload, a device change, an override `set` on `trackpad` or `settings`) therefore neither loses a command nor undoes one:
+
+- **Pause** is process-wide. A reader built while makima is paused starts paused, so a rebuild never resumes remapping.
+- **Gaming Mode** requests are queued. One sent during a rebuild is applied by the next reader, with its haptic and its announcement. Up to 32 can wait; a further one is dropped, with a line in the journal. `gaming_mode enable` is refused while an [override session](#override-session) is open, and a request for what is already the case does nothing.
+- **The analog export** is one switch for the process, kept across rebuilds and across an override session.
+- **`config` and `config group`** act on the config registry at once, with or without a running reader.
+
+Connections are served one after another, one line each. A client has 500 ms to send its line; makima also gives up on writing a reply after 500 ms. A line that arrives too late is not carried out; the connection is closed without a word.
+
+### Who sent it
+
+The journal (`journalctl --user -u makima`) names the sender of every change made over the socket, as its process id and command line, cut at 100 characters:
+
+```
+deckery: remapping paused (control socket, pid 4711: socat - UNIX-CONNECT:/run/user/1000/makima-control.sock)
+```
+
+| Line | Written |
+|---|---|
+| `deckery: remapping paused` / `resumed` | When the pause changes |
+| `deckery: analog state export on` / `off` | When the export changes |
+| `deckery: Gaming Mode on requested` / `off requested` | For every request, whether or not it changes anything |
+| `deckery: IPC config enable: "<name>"` / `disable`, `deckery: IPC config group enable: "<slug>"` / `disable` | For every command that was carried out |
+| `deckery: IPC config enable/disable: no config named "<name>"`, `deckery: IPC config group enable/disable: no group named "<slug>"` | When the command was refused: there is no such config or group, or the config is a base config that cannot be disabled or one that failed to load |
+
+The sender is `unknown sender` when the kernel does not name a process. The command line is empty when the client has already exited. Override commands are logged without a sender, see [below](#override-session).
 
 ## Usage
 
@@ -69,7 +98,7 @@ One line per connection, as for every command — but an override command is **a
 | `override clear` | `ok` | Takes every binding out: the layer's own and everything underneath (`[remap]`, `[commands]`, `[movements]`, `[hints]`). Trackpads and settings stay. The usual first step. |
 | `override end` | `ok` | Ends the session: the layer is dropped, the configs are read from disk, and the device session is rebuilt, as after a config file change. |
 
-Every failure is `error <message>`, on one line, and is also logged to the journal. A failed command changes nothing.
+Every failure is `error <message>`, on one line, and is also logged to the journal, as `deckery: override <command>: rejected — <message>`. A failed command changes nothing. A refused `set` logs only that: the warnings the same mistakes would raise in a config file are not logged, because nothing was applied. Opening and ending a session is logged too (`deckery: override: session 1 opened`, `deckery: override: session ended`).
 
 | Error | When |
 |---|---|
@@ -114,12 +143,12 @@ To keep the pads moving but switch their clicks off — the tour's text stages �
 
 - `context.override_active` is `true` in `makima-state.json`, and `bindings` shows the effective config with the layer on top, what the layer set with the origin `"Override"` — see [state.json](state-json.md#context).
 - Gaming Mode is off and refused — by `gaming_mode enable` and Steam game detection alike. The QAM double-click does not toggle it: during a session it is the emergency exit (below). `pause` and `resume` work as usual.
-- Config file changes are not read. They apply when the session ends, which reads the files anyway.
+- Config file changes are not read. They apply when the session ends, which reads the files anyway. The journal says `deckery: override: config files changed — reload deferred until the session ends`.
 
 ### How a session ends
 
 - `override end`.
-- The **emergency exit**: a double-click on QAM (···) ends the session, like `override end`, whatever the layer has cleared and also while paused. Two presses count when the second comes at most the Gaming Mode trigger's `ms` after the first (default 400 ms), measured press to press. It is built into makima and cannot be configured away. Outside a session the same double-click is the Gaming Mode trigger as always; during one the trigger is off, so only the exit acts. The first click is remembered across a stage change that rebuilds the pads. The journal says `deckery: override: emergency exit: double-click — ending the session`.
+- The **emergency exit**: a double-click on QAM (···) ends the session, like `override end`, whatever the layer has cleared and also while paused. Two presses count when the second comes at most the Gaming Mode trigger's `ms` after the first (default 400 ms, and also 400 ms when the trigger is switched off with `key = "disabled"`), measured press to press. The exit is always on QAM, even when the trigger is set to another button. It is built into makima and cannot be configured away. Outside a session the same double-click is the Gaming Mode trigger as always; during one the trigger is off, so only the exit acts. The first click is remembered across a stage change that rebuilds the pads. The journal says `deckery: override: emergency exit: double-click — ending the session`.
 - A makima restart: the session lives in memory only, and a new process starts without one.
 
 There is no heartbeat and no timeout: a tour that crashes leaves its session open until one of the above.
