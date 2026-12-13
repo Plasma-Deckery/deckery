@@ -13,6 +13,7 @@ Deckery runs as a set of background services that start with your desktop sessio
 The tray menu gives quick access to:
 
 - **Pause / Resume** controller remapping, and **Start / Stop / Restart Deckery**
+- **Quit Gaming Mode**, shown instead while Gaming Mode is active
 - **Restart HUD** and the **Onscreen Display** toggle
 - **Steam Input** status: click it while it is yellow to turn off Steam's desktop controller bindings
 - **Controller Bindings**: turn configs on and off, and open your own or the shipped config folder
