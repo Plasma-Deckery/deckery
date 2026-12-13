@@ -1,6 +1,6 @@
 Name:           deckery-tray
 Version:        2.0.0~beta1
-Release:        5%{?dist}
+Release:        6%{?dist}
 Summary:        Deckery system tray — service monitor and control for KDE Plasma
 
 # Same lockstep bounds as deckery.spec: the tray reads makima's socket and
@@ -114,6 +114,9 @@ ln -s ../deckery-tray-migrate.service \
 %{_userunitdir}/default.target.wants/deckery-tray-migrate.service
 
 %changelog
+* Sun Dec 13 2026 Philipp Schimmelfennig <philipp@plasma-deckery.dev> - 2.0.0~beta1-6
+- README checked against the code; new Contributing section
+
 * Sat Nov 28 2026 Philipp Schimmelfennig <philipp@plasma-deckery.dev> - 2.0.0~beta1-5
 - Source-install update check orders pre-release tags like get.sh
   (v0.5.0 < v2.0.0-beta1 < v2.0.0-rc1 < v2.0.0): a checkout on v2.0.0-beta1

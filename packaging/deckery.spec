@@ -1,6 +1,6 @@
 Name:           deckery
 Version:        2.0.0~beta1
-Release:        10%{?dist}
+Release:        11%{?dist}
 Summary:        Steam Deck input stack for KDE Plasma — meta-package
 
 # next_minor is the first version that would introduce a breaking change.
@@ -80,6 +80,10 @@ install -pm644 configs/README.md %{buildroot}%{_datadir}/deckery/configs/README.
 %{_datadir}/deckery/
 
 %changelog
+* Sun Dec 13 2026 Philipp Schimmelfennig <philipp@plasma-deckery.dev> - 2.0.0~beta1-11
+- README and configs/README.md checked against the code: install commands,
+  updates, trackpad and override session keys; new Contributing section
+
 * Sat Nov 28 2026 Philipp Schimmelfennig <philipp@plasma-deckery.dev> - 2.0.0~beta1-10
 - Ship configs/README.md, so makima can copy the explainer into
   ~/.config/deckery/ for package installs too
